@@ -44,6 +44,11 @@ class Index extends Component
 
     public int $credit_days = 0;
 
+    public function mount(): void
+    {
+        $this->authorize('ventas.gestionar');
+    }
+
     public function updatedSearch(): void
     {
         $this->resetPage();
@@ -51,6 +56,7 @@ class Index extends Component
 
     public function create(): void
     {
+        $this->authorize('ventas.gestionar');
         $this->resetValidation();
         $this->reset(['editingId', 'name', 'rfc', 'email', 'phone', 'tax_regime', 'zip_code', 'cfdi_use', 'credit_days']);
         $this->showForm = true;
@@ -58,6 +64,7 @@ class Index extends Component
 
     public function edit(Customer $customer): void
     {
+        $this->authorize('ventas.gestionar');
         $this->resetValidation();
         $this->editingId = $customer->id;
         $this->fill($customer->only(['name', 'rfc', 'email', 'phone', 'tax_regime', 'zip_code', 'cfdi_use', 'credit_days']));
@@ -66,6 +73,7 @@ class Index extends Component
 
     public function save(): void
     {
+        $this->authorize('ventas.gestionar');
         $this->rfc = mb_strtoupper(trim($this->rfc));
 
         $data = $this->validate([

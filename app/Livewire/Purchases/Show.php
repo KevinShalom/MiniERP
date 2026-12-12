@@ -22,24 +22,29 @@ class Show extends Component
 
     public function mount(PurchaseOrder $order): void
     {
+        $this->authorize('compras.gestionar');
+
         $this->order = $order;
         $this->flashSuccess = session('purchase.success');
     }
 
     public function place(PurchaseService $service): void
     {
+        $this->authorize('compras.gestionar');
         $this->attempt(fn () => $service->place($this->order, auth()->user()), 'Orden enviada al proveedor.');
         $this->order->refresh();
     }
 
     public function cancel(PurchaseService $service): void
     {
+        $this->authorize('compras.gestionar');
         $this->attempt(fn () => $service->cancel($this->order, auth()->user()), 'Orden cancelada.');
         $this->order->refresh();
     }
 
     public function openReceive(): void
     {
+        $this->authorize('compras.gestionar');
         $this->resetValidation();
         // Propone recibir todo lo pendiente; el usuario ajusta si llegó incompleto.
         $this->receive = $this->order->items->mapWithKeys(fn ($i) => [$i->id => $i->pending()])->all();
@@ -48,6 +53,7 @@ class Show extends Component
 
     public function confirmReceive(PurchaseService $service): void
     {
+        $this->authorize('compras.gestionar');
         $this->validate(['receive.*' => ['nullable', 'integer', 'min:0']], attributes: ['receive.*' => 'cantidad']);
 
         $ok = $this->attempt(

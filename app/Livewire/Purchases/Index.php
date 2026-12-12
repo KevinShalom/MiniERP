@@ -22,6 +22,11 @@ class Index extends Component
     #[Url(except: '')]
     public string $status = '';
 
+    public function mount(): void
+    {
+        $this->authorize('compras.gestionar');
+    }
+
     public function updated(): void
     {
         $this->resetPage();

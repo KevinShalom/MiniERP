@@ -28,8 +28,14 @@ class Index extends Component
 
     public string $role = 'vendedor';
 
+    public function mount(): void
+    {
+        $this->authorize('usuarios.gestionar');
+    }
+
     public function create(): void
     {
+        $this->authorize('usuarios.gestionar');
         $this->resetValidation();
         $this->reset(['name', 'email', 'password', 'role']);
         $this->showForm = true;
@@ -37,6 +43,7 @@ class Index extends Component
 
     public function save(): void
     {
+        $this->authorize('usuarios.gestionar');
         $data = $this->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
@@ -58,7 +65,14 @@ class Index extends Component
 
     public function changeRole(int $userId, string $role): void
     {
+        $this->authorize('usuarios.gestionar');
         $user = User::findOrFail($userId);
+
+        if ($user->isDemoAccount()) {
+            $this->failure('Los roles de las cuentas demo no se pueden cambiar.');
+
+            return;
+        }
 
         if ($user->is(auth()->user())) {
             $this->failure('No puedes cambiar tu propio rol.');

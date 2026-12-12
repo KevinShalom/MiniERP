@@ -44,6 +44,8 @@ class Movements extends Component
 
     public function mount(): void
     {
+        $this->authorize('inventario.gestionar');
+
         // Si llega desde el kardex con ?productId=, abre el formulario con ese producto.
         if ($id = request()->integer('productId')) {
             $this->productId = (string) $id;
@@ -60,6 +62,7 @@ class Movements extends Component
 
     public function create(): void
     {
+        $this->authorize('inventario.gestionar');
         $this->resetValidation();
         $this->reset(['productId', 'movementType', 'quantity', 'unitCost', 'notes']);
         $this->pickerKey++;
@@ -68,6 +71,7 @@ class Movements extends Component
 
     public function save(InventoryService $inventory): void
     {
+        $this->authorize('inventario.gestionar');
         $this->validate([
             'productId' => ['required', 'exists:products,id'],
             'movementType' => ['required', Rule::in(array_map(fn ($t) => $t->value, MovementType::manual()))],

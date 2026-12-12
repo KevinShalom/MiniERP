@@ -20,7 +20,7 @@
     </div>
 
     <div class="mt-6 grid gap-4 lg:grid-cols-3">
-        <div class="rounded-xl border border-zinc-200 p-5 lg:col-span-2 dark:border-zinc-700">
+        <div class="rounded-xl border border-zinc-200/80 bg-white shadow-xs p-5 lg:col-span-2 dark:border-zinc-700 dark:bg-zinc-900">
             <flux:heading>Ventas de los últimos 6 meses</flux:heading>
             <div class="mt-6 flex items-end gap-3">
                 @foreach ($chart as $bar)
@@ -37,7 +37,7 @@
             </div>
         </div>
 
-        <div class="rounded-xl border border-zinc-200 p-5 dark:border-zinc-700">
+        <div class="rounded-xl border border-zinc-200/80 bg-white shadow-xs p-5 dark:border-zinc-700 dark:bg-zinc-900">
             <div class="flex items-center justify-between">
                 <flux:heading>Stock bajo</flux:heading>
                 <div class="flex items-center gap-3">
@@ -66,7 +66,7 @@
     </div>
 
     <div class="mt-6 grid gap-4 lg:grid-cols-2">
-        <div class="rounded-xl border border-zinc-200 p-5 dark:border-zinc-700">
+        <div class="rounded-xl border border-zinc-200/80 bg-white shadow-xs p-5 dark:border-zinc-700 dark:bg-zinc-900">
             <flux:heading>Productos más vendidos (90 días)</flux:heading>
             <ul class="mt-4 space-y-3">
                 @php $topMax = max((float) $topProducts->max('amount'), 1); @endphp
@@ -87,7 +87,7 @@
         </div>
 
         @can('ventas.gestionar')
-        <div class="rounded-xl border border-zinc-200 p-5 dark:border-zinc-700">
+        <div class="rounded-xl border border-zinc-200/80 bg-white shadow-xs p-5 dark:border-zinc-700 dark:bg-zinc-900">
             <flux:heading>Últimas ventas</flux:heading>
             <ul class="mt-4 divide-y divide-zinc-100 dark:divide-zinc-800">
                 @forelse ($recentSales as $sale)

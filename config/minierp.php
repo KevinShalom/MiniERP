@@ -9,6 +9,15 @@ return [
         'lugar_expedicion' => env('MINIERP_EMISOR_CP', '44100'),
     ],
 
+    // Certificado de sello digital. Por defecto, el CSD de pruebas que publica el SAT.
+    'csd' => [
+        'cer' => env('MINIERP_CSD_CER', resource_path('sat/csd-pruebas/EKU9003173C9.cer')),
+        'key' => env('MINIERP_CSD_KEY', resource_path('sat/csd-pruebas/EKU9003173C9.key')),
+        'password' => env('MINIERP_CSD_PASSWORD', '12345678a'),
+    ],
+
+    'registration' => (bool) env('MINIERP_REGISTRATION', false),
+
     'iva' => 0.16,
     'folio_prefix' => 'V-',
 ];

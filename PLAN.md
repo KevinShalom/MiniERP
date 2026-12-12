@@ -11,10 +11,11 @@
 | 5. Dashboard | KPIs, gráfica de 6 meses, top productos, stock bajo | ✅ |
 | 6. CFDI | XML 4.0 (sin timbrar) y PDF | ✅ |
 | 7. API | Sanctum + Resources + comando para generar tokens | ✅ |
-| 8. Calidad | 80 pruebas, Larastan nivel 5, Pint, GitHub Actions, Docker probado con MySQL | ✅ |
+| 8. Calidad | 92 pruebas, Larastan nivel 5, Pint, GitHub Actions, Docker probado con MySQL | ✅ |
 | 9b. Compras | Proveedores, OC con recepción parcial, OC sugerida por stock bajo | ✅ |
 | 9c. Reportes | Ventas, margen, inventario valorizado, compras; Excel; cotización PDF y correo | ✅ |
 | 9d. REP y bitácora | Complemento de pago 2.0, bitácora con spatie/activitylog, buscador de productos | ✅ |
+| 9e. CFDI y seguridad | Validación con XSD del SAT, sello con CSD de pruebas, endurecimiento de seguridad y SECURITY.md | ✅ |
 | 9. Presentación | Acceso demo por rol, landing, capturas y GIF en el README | ✅ |
 | 10. Deploy | Subir a GitHub y publicar una demo en línea | ⏳ |
 
@@ -35,4 +36,7 @@
 - **¿PUE vs PPD?** PUE es pago en una sola exhibición (contado). PPD es en parcialidades o diferido (crédito), lleva forma de pago 99 y en la vida real requiere complemento de pago.
 - **¿Qué es el complemento de pago?** Un CFDI tipo P que se emite por cada abono a una factura PPD. Relaciona el UUID de la factura, el número de parcialidad, el saldo anterior y el insoluto, y desglosa el IVA proporcional al monto pagado.
 - **¿Cómo calculas el margen?** Al confirmar la venta se guarda el costo promedio vigente en cada partida. Si después entra una compra más cara, el margen de ventas pasadas no cambia.
-- **¿Por qué el XML no tiene validez?** Falta sellarlo con el CSD del emisor y timbrarlo con un PAC. El builder genera la estructura; el timbrado sería el siguiente paso.
+- **¿Está conectado con el SAT?** No, y hay que decirlo así. El XML se valida contra los XSD oficiales del SAT y se sella con el CSD de pruebas (cadena original con el XSLT oficial, firma RSA-SHA256). Lo que falta es el timbrado: mandarlo a un PAC (Finkok, Facturama, SW Sapien…), que lo valida y le asigna el UUID. Eso requiere contratar un PAC y un CSD real, por eso no está en un proyecto de portafolio.
+- **¿Cómo sabes que el XML está bien?** Hay pruebas automáticas que lo validan contra el XSD del SAT (estructura, tipos y catálogos) y verifican el sello. Si alguien cambia un solo dato del XML, el sello deja de coincidir; también hay una prueba para eso. El comando `php artisan minierp:validar-cfdi V-000012` lo muestra en vivo.
+- **¿Qué validaciones hace el PAC que tú no?** Reglas de negocio del Anexo 20 que no están en el XSD: que el RFC y el nombre del receptor existan en la lista del SAT con ese código postal y régimen, que los totales cuadren exactamente, la vigencia del CSD, etc. El sistema ya aplica varias (nombre sin régimen societario, InformacionGlobal para público en general, PPD con forma de pago 99).
+- **¿Es seguro?** Ningún sistema es "completamente seguro", y menos sin una auditoría externa. Lo que sí puedes decir: permisos validados en la ruta y en cada acción de Livewire, consultas parametrizadas (sin inyección SQL), Blade escapa la salida (XSS), CSRF, transacciones con bloqueo para evitar sobreventa, límite de peticiones, cabeceras de seguridad, bitácora y dependencias auditadas. Todo está en SECURITY.md y tiene pruebas.

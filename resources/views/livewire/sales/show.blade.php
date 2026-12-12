@@ -41,6 +41,13 @@
         @endif
     </div>
 
+    @if ($sale->status === SaleStatus::Confirmada)
+        <div class="-mt-3 mb-6 flex items-start gap-2 text-xs text-zinc-500">
+            <flux:icon name="shield-check" class="mt-px size-4 shrink-0 text-emerald-600" />
+            <span>El XML se sella con el CSD de pruebas del SAT y cumple el XSD oficial del CFDI 4.0. No está timbrado: para tener validez fiscal se envía a un PAC, que le asigna el folio fiscal (UUID).</span>
+        </div>
+    @endif
+
     <div class="grid gap-6 lg:grid-cols-3">
         <div class="space-y-6 lg:col-span-2">
             <flux:table>
@@ -117,7 +124,7 @@
         </div>
 
         <div class="space-y-4">
-            <div class="rounded-xl border border-zinc-200 p-5 text-sm dark:border-zinc-700">
+            <div class="rounded-xl border border-zinc-200/80 bg-white shadow-xs p-5 text-sm dark:border-zinc-700 dark:bg-zinc-900">
                 <flux:heading class="mb-3">Cliente</flux:heading>
                 <div class="font-medium">{{ $sale->customer->name }}</div>
                 <dl class="mt-2 space-y-1 text-zinc-600 dark:text-zinc-400">
@@ -127,7 +134,7 @@
                     <div>CP fiscal: {{ $sale->customer->zip_code }}</div>
                 </dl>
             </div>
-            <div class="rounded-xl border border-zinc-200 p-5 text-sm dark:border-zinc-700">
+            <div class="rounded-xl border border-zinc-200/80 bg-white shadow-xs p-5 text-sm dark:border-zinc-700 dark:bg-zinc-900">
                 <flux:heading class="mb-3">Condiciones</flux:heading>
                 <dl class="space-y-1 text-zinc-600 dark:text-zinc-400">
                     <div>Método: {{ $sale->payment_method }} · {{ config('sat.metodos_pago.'.$sale->payment_method) }}</div>

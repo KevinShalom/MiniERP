@@ -28,6 +28,11 @@ class Index extends Component
     #[Url(except: '')]
     public string $to = '';
 
+    public function mount(): void
+    {
+        $this->authorize('ventas.gestionar');
+    }
+
     public function updated(): void
     {
         $this->resetPage();

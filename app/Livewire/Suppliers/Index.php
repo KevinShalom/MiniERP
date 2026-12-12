@@ -38,6 +38,11 @@ class Index extends Component
 
     public int $lead_time_days = 3;
 
+    public function mount(): void
+    {
+        $this->authorize('compras.gestionar');
+    }
+
     public function updatedSearch(): void
     {
         $this->resetPage();
@@ -45,6 +50,7 @@ class Index extends Component
 
     public function create(): void
     {
+        $this->authorize('compras.gestionar');
         $this->resetValidation();
         $this->reset(['editingId', 'name', 'rfc', 'contact_name', 'email', 'phone', 'payment_days', 'lead_time_days']);
         $this->showForm = true;
@@ -52,6 +58,7 @@ class Index extends Component
 
     public function edit(Supplier $supplier): void
     {
+        $this->authorize('compras.gestionar');
         $this->resetValidation();
         $this->editingId = $supplier->id;
         $this->fill($supplier->only(['name', 'rfc', 'contact_name', 'email', 'phone', 'payment_days', 'lead_time_days']));
@@ -60,6 +67,7 @@ class Index extends Component
 
     public function save(): void
     {
+        $this->authorize('compras.gestionar');
         $this->rfc = $this->rfc ? mb_strtoupper(trim($this->rfc)) : null;
 
         $data = $this->validate([

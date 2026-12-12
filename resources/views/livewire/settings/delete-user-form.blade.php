@@ -12,6 +12,12 @@ new class extends Component {
      */
     public function deleteUser(Logout $logout): void
     {
+        if (Auth::user()->isDemoAccount()) {
+            $this->addError('password', 'Las cuentas de la demo no se pueden modificar.');
+
+            return;
+        }
+
         $this->validate([
             'password' => ['required', 'string', 'current_password'],
         ]);

@@ -11,7 +11,7 @@
     <x-flash :success="$flashSuccess" :error="$flashError" />
 
     <form wire:submit="save" class="space-y-6">
-        <div class="grid gap-4 rounded-xl border border-zinc-200 p-5 md:grid-cols-4 dark:border-zinc-700">
+        <div class="grid gap-4 rounded-xl border border-zinc-200/80 bg-white shadow-xs p-5 md:grid-cols-4 dark:border-zinc-700 dark:bg-zinc-900">
             <div class="md:col-span-2">
                 <flux:select wire:model.live="customer_id" label="Cliente">
                     <flux:select.option value="">Selecciona un cliente</flux:select.option>
@@ -36,7 +36,7 @@
             </div>
         </div>
 
-        <div class="rounded-xl border border-zinc-200 dark:border-zinc-700">
+        <div class="rounded-xl border border-zinc-200/80 bg-white shadow-xs dark:border-zinc-700 dark:bg-zinc-900">
             <div class="flex items-center justify-between border-b border-zinc-200 px-5 py-3 dark:border-zinc-700">
                 <flux:heading>Productos</flux:heading>
                 <flux:button size="sm" icon="plus" wire:click="addItem">Agregar línea</flux:button>

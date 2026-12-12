@@ -40,6 +40,8 @@ class Form extends Component
 
     public function mount(?Sale $sale = null): void
     {
+        $this->authorize('ventas.gestionar');
+
         if ($sale?->exists) {
             if (! $sale->isDraft()) {
                 $this->redirectRoute('sales.show', $sale, navigate: true);
@@ -141,6 +143,7 @@ class Form extends Component
 
     public function save(bool $confirm = false): void
     {
+        $this->authorize('ventas.gestionar');
         $service = app(SaleService::class);
 
         $this->validate([

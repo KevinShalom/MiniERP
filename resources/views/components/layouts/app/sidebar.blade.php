@@ -3,8 +3,8 @@
     <head>
         @include('partials.head')
     </head>
-    <body class="min-h-screen bg-white dark:bg-zinc-800">
-        <flux:sidebar sticky stashable class="border-r border-zinc-200 bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900">
+    <body class="app-surface min-h-screen">
+        <flux:sidebar sticky stashable class="app-sidebar dark border-r border-white/5">
             <flux:sidebar.toggle class="lg:hidden" icon="x-mark" />
 
             <a href="{{ route('dashboard') }}" class="mr-5 flex items-center space-x-2" wire:navigate>
@@ -57,8 +57,8 @@
 
             <flux:spacer />
 
-            <div class="px-2 text-xs text-zinc-500">
-                Rol: <span class="font-medium">{{ auth()->user()->getRoleNames()->map(fn ($r) => ucfirst($r))->join(', ') ?: 'Sin rol' }}</span>
+            <div class="px-2 text-xs text-zinc-400">
+                Rol: <span class="font-medium text-zinc-200">{{ auth()->user()->getRoleNames()->map(fn ($r) => ucfirst($r))->join(', ') ?: 'Sin rol' }}</span>
             </div>
 
             <!-- Desktop User Menu -->

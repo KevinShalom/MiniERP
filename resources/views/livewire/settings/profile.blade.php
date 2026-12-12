@@ -26,6 +26,12 @@ new class extends Component {
     {
         $user = Auth::user();
 
+        if ($user->isDemoAccount()) {
+            $this->addError('email', 'Las cuentas de la demo no se pueden modificar.');
+
+            return;
+        }
+
         $validated = $this->validate([
             'name' => ['required', 'string', 'max:255'],
 

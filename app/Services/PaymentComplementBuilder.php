@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Exceptions\BusinessRuleException;
 use App\Models\Payment;
+use App\Services\Cfdi\CfdiSealer;
 use DOMDocument;
 use DOMElement;
 
@@ -13,7 +14,7 @@ use DOMElement;
  * Se emite por cada abono a una factura PPD. Relaciona el pago con la factura
  * original (IdDocumento = UUID), el número de parcialidad y los saldos antes y
  * después del pago, desglosando el IVA proporcional al monto pagado.
- * Igual que la factura, es una pre-versión sin sello ni timbre.
+ * Igual que la factura, se sella con el CSD configurado y le falta el timbre del PAC.
  */
 class PaymentComplementBuilder
 {
@@ -67,12 +68,11 @@ class PaymentComplementBuilder
         $comprobante->setAttributeNS('http://www.w3.org/2001/XMLSchema-instance', 'xsi:schemaLocation',
             self::NS_CFDI.' http://www.sat.gob.mx/sitio_internet/cfd/4/cfdv40.xsd '.self::NS_PAGO.' http://www.sat.gob.mx/sitio_internet/cfd/Pagos/Pagos20.xsd');
         $this->doc->appendChild($comprobante);
-        $this->doc->insertBefore($this->doc->createComment(' Complemento de pago generado por MiniERP: sin sello ni timbre fiscal '), $comprobante);
 
         $comprobante->appendChild($this->cfdi('Emisor', ['Rfc' => $emisor['rfc'], 'Nombre' => $emisor['nombre'], 'RegimenFiscal' => $emisor['regimen_fiscal']]));
         $comprobante->appendChild($this->cfdi('Receptor', [
             'Rfc' => $sale->customer->rfc,
-            'Nombre' => mb_strtoupper($sale->customer->name),
+            'Nombre' => CfdiXmlBuilder::fiscalName($sale->customer->name),
             'DomicilioFiscalReceptor' => $sale->customer->zip_code,
             'RegimenFiscalReceptor' => $sale->customer->tax_regime,
             'UsoCFDI' => 'CP01',
@@ -123,6 +123,14 @@ class PaymentComplementBuilder
 
         $complemento->appendChild($pagos);
         $comprobante->appendChild($complemento);
+
+        if (CfdiSealer::isAvailable()) {
+            app(CfdiSealer::class)->seal($this->doc);
+            $note = ' Complemento de pago generado por MiniERP: sellado con CSD, sin timbre fiscal (falta PAC) ';
+        } else {
+            $note = ' Complemento de pago generado por MiniERP: sin sello (falta la extensión XSL de PHP) ';
+        }
+        $this->doc->insertBefore($this->doc->createComment($note), $comprobante);
 
         return $this->doc->saveXML();
     }

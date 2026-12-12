@@ -18,7 +18,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: 8.3
-          extensions: intl, gd, zip, pdo_sqlite
+          extensions: intl, gd, zip, pdo_sqlite, xsl
           tools: composer:v2
           coverage: none
 

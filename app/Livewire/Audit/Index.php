@@ -36,6 +36,11 @@ class Index extends Component
     #[Url(except: '')]
     public string $search = '';
 
+    public function mount(): void
+    {
+        $this->authorize('usuarios.gestionar');
+    }
+
     public function updated(): void
     {
         $this->resetPage();

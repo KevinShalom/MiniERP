@@ -56,7 +56,7 @@
             </flux:table>
         </div>
 
-        <div class="rounded-xl border border-zinc-200 p-5 dark:border-zinc-700">
+        <div class="rounded-xl border border-zinc-200/80 bg-white shadow-xs p-5 dark:border-zinc-700 dark:bg-zinc-900">
             <flux:heading>Clientes con mayor saldo</flux:heading>
             <ul class="mt-4 divide-y divide-zinc-100 dark:divide-zinc-800">
                 @forelse ($byCustomer as $row)

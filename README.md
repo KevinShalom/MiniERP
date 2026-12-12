@@ -10,7 +10,7 @@
 ![Livewire](https://img.shields.io/badge/Livewire-4-FB70A9?logo=livewire&logoColor=white)
 ![PHP](https://img.shields.io/badge/PHP-8.2%2B-777BB4?logo=php&logoColor=white)
 ![Tailwind](https://img.shields.io/badge/Tailwind-4-06B6D4?logo=tailwindcss&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-80%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-92%20passing-brightgreen)
 ![Larastan](https://img.shields.io/badge/Larastan-nivel%205-blueviolet)
 
 [Funcionalidades](#-funcionalidades) · [Capturas](#-recorrido-por-la-app) · [Arquitectura](#-arquitectura) · [Instalación](#-instalación-local) · [API](#-api-rest) · [Pruebas](#-pruebas)
@@ -31,7 +31,7 @@
 | 🚚 | **Compras** | Proveedores y órdenes de compra: borrador → enviada (folio OC) → **recepción parcial o total**. Cada recepción entra al kardex y recalcula el costo. Botón para generar la OC con todos los productos en stock bajo. |
 | 🛒 | **Ventas** | Cotización en borrador → venta confirmada con **folio**. El stock se descuenta en una sola transacción: si un producto no alcanza, no se descuenta nada. Cancelar regresa el inventario. Buscador de productos con autocompletado, PDF de cotización y envío por correo. |
 | 💰 | **Cobranza** | Pagos parciales o totales, saldo por cliente y **antigüedad de saldos** (por vencer, 1–30, 31–60, +60 días). Los días de crédito del cliente definen vencimiento y método PUE/PPD. |
-| 🧾 | **CFDI 4.0** | XML de la factura (Anexo 20) y del **complemento de pago REP 2.0** por cada abono a ventas PPD, con parcialidad, saldos e IVA proporcional. PDF de la representación impresa. Sin sello ni timbre: listo para un PAC. |
+| 🧾 | **CFDI 4.0** | XML de la factura y del **complemento de pago REP 2.0**, **validados contra los XSD oficiales del SAT** y **sellados con el CSD de pruebas del SAT** (cadena original con el XSLT oficial + firma RSA-SHA256). Solo falta el timbre de un PAC para tener validez fiscal. |
 | 📈 | **Reportes** | Ventas por mes, por cliente y **margen por producto** (con el costo real al momento de vender), inventario valorizado y compras por proveedor. Todo se **exporta a Excel** con formato. |
 | 🕵️ | **Bitácora** | Quién creó, editó, confirmó, canceló, cobró o recibió cada cosa y cuándo, con el antes y después de cada cambio. |
 | 📊 | **Dashboard** | Ventas del mes vs. mismo periodo anterior, cartera vencida, valor del inventario, ventas de 6 meses y productos más vendidos. |
@@ -115,6 +115,16 @@ Cada reporte se descarga en Excel (Laravel Excel) con encabezados, filtros, fila
 
 ### CFDI 4.0: factura y complemento de pago
 
+> **¿Está conectado con el SAT?** No. El sistema genera el XML con la estructura del Anexo 20, lo valida contra los esquemas XSD oficiales del SAT (estructura, tipos y catálogos) y lo sella con el Certificado de Sello Digital de pruebas que publica el SAT. Lo único que falta para que una factura sea fiscalmente válida es el **timbrado**: enviarla a un PAC, que la valida y le asigna el folio fiscal (UUID). Ese paso requiere contratar un PAC y un CSD real.
+
+```bash
+php artisan minierp:validar-cfdi V-000012
+# Estructura (XSD oficial del SAT): válida
+# Sello digital (CSD): correcto
+# Timbre fiscal (PAC): no aplica, el sistema no está conectado a un PAC
+```
+
+
 <table>
 <tr>
 <td width="50%"><img src="docs/screenshots/17-factura-pdf.png" alt="PDF de la factura"></td>
@@ -184,6 +194,8 @@ app/
 │   ├── PurchaseService           OC borrador → enviada → recepción parcial / total
 │   ├── CfdiXmlBuilder            Venta → XML CFDI 4.0
 │   ├── PaymentComplementBuilder  Pago → XML REP (Pagos 2.0)
+│   ├── Cfdi/CfdiSealer           Cadena original (XSLT del SAT) + sello RSA-SHA256 con el CSD
+│   ├── Cfdi/CfdiValidator        Validación contra los XSD oficiales del SAT
 │   └── AuditLog                  Eventos de negocio → bitácora (spatie/activitylog)
 ├── Reports/ReportQueries     ← Una sola fuente para la pantalla y el Excel
 ├── Livewire/                 ← Pantallas (componentes de clase) + ProductPicker reutilizable
@@ -199,6 +211,7 @@ app/
 - **Lógica fuera de la vista.** Livewire y la API usan los mismos servicios, por eso las reglas se prueban una sola vez.
 - **Costo congelado al vender.** Cada partida guarda el costo promedio vigente al confirmar, así el margen histórico no cambia cuando entran compras nuevas.
 - **Reportes con una sola fuente.** `ReportQueries` alimenta la pantalla y la exportación a Excel: lo que ves es lo que descargas.
+- **CFDI verificable.** `CfdiValidator` valida contra los XSD del SAT, `CfdiSealer` genera la cadena original con el XSLT oficial y firma con el CSD; las pruebas comprueban que cualquier cambio al XML invalida el sello.
 - **Montos redondeados por partida**, como lo pide el SAT, para que `SubTotal + Impuestos = Total` en el XML.
 
 ### Modelo de datos
@@ -256,7 +269,7 @@ erDiagram
 
 ## 🚀 Instalación local
 
-Requisitos: PHP 8.2+ y Composer. Node 20+ sólo si vas a modificar estilos.
+Requisitos: PHP 8.2+ (con las extensiones `intl`, `gd`, `zip` y `xsl`; esta última se usa para sellar el CFDI) y Composer. Node 20+ para compilar los estilos.
 
 ```bash
 git clone https://github.com/KevinShalom/MiniERP.git
@@ -320,12 +333,13 @@ curl -X POST http://127.0.0.1:8000/api/sales \
 php artisan test
 ```
 
-**80 pruebas** cubren:
+**92 pruebas** cubren:
 
 - Kardex, costo promedio ponderado y ajustes por conteo
 - Flujo de ventas: totales con IVA, confirmación, **rollback por stock insuficiente**, cancelación y pagos que exceden el saldo
 - Compras: recepción parcial y total, costo promedio, no recibir de más, no cancelar con mercancía recibida, OC sugerida
-- XML CFDI 4.0 y **complemento de pago** (parcialidad, saldos e IVA proporcional)
+- XML CFDI 4.0 y **complemento de pago** (parcialidad, saldos e IVA proporcional), **validados contra el XSD del SAT** y con verificación del sello
+- Seguridad: permisos en acciones de Livewire, cabeceras HTTP, límite de peticiones a la API y cuentas demo protegidas
 - Reportes (margen con costo congelado), exportación a Excel, cotización PDF y envío por correo
 - Permisos por rol en rutas, componentes Livewire, reportes y API; buscador de productos; bitácora
 
@@ -333,18 +347,23 @@ En cada push GitHub Actions corre las pruebas, **Larastan nivel 5** y Laravel Pi
 
 ---
 
+## 🔒 Seguridad
+
+Permisos validados en rutas y en cada acción de Livewire, consultas parametrizadas, escape de salida, CSRF, transacciones con bloqueo de fila, límite de peticiones, cabeceras de seguridad, bitácora y dependencias sin vulnerabilidades conocidas. El detalle y lo que queda fuera de alcance está en [SECURITY.md](SECURITY.md).
+
 ## 🗺️ Roadmap
 
 - [x] Compras y proveedores con recepción parcial
 - [x] Complemento de pago (REP 2.0) para ventas PPD
 - [x] Reportes exportables a Excel
 - [x] Bitácora de auditoría
+- [x] Sello digital con CSD y validación contra el XSD del SAT
 - [ ] Timbrado real con un PAC en modo sandbox
 - [ ] Devoluciones y notas de crédito (CFDI tipo E)
 - [ ] Multi-almacén y traspasos
 
 ---
 
-<sub>Las claves SAT del catálogo demo son aproximadas, los RFC de clientes son ficticios y el emisor usa el RFC de pruebas del SAT.</sub>
+<sub>Las claves SAT del catálogo demo son aproximadas, los RFC de clientes son ficticios y el emisor usa el RFC y el CSD de pruebas que publica el SAT (EKU9003173C9).</sub>
 
 <div align="center"><sub>Hecho por <a href="https://github.com/KevinShalom">Kevin Herrera</a></sub></div>

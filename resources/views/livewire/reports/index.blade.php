@@ -42,7 +42,7 @@
                     <x-stat-card label="Margen %" :value="number_format($sub > 0 ? ($sub - $cost) / $sub * 100 : 0, 1).'%'" tone="blue" />
                 </div>
                 @if ($rows->isNotEmpty())
-                    <div class="mb-6 rounded-xl border border-zinc-200 p-5 dark:border-zinc-700">
+                    <div class="mb-6 rounded-xl border border-zinc-200/80 bg-white shadow-xs p-5 dark:border-zinc-700 dark:bg-zinc-900">
                         <div class="flex items-end gap-3">
                             @foreach ($rows as $r)
                                 <div class="flex flex-1 flex-col items-center gap-1">

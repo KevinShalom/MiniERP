@@ -35,6 +35,11 @@ class Index extends Component
         };
     }
 
+    public function mount(): void
+    {
+        $this->authorize('ventas.gestionar');
+    }
+
     public function render()
     {
         $sales = Sale::withBalance()->with('customer')->orderBy('due_date')->get()

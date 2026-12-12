@@ -16,8 +16,8 @@ RUN npm run build
 # --- Etapa 3: aplicación PHP con Apache ---
 FROM php:8.3-apache
 
-RUN apt-get update && apt-get install -y --no-install-recommends libicu-dev libzip-dev libpng-dev unzip \
-    && docker-php-ext-install pdo_mysql intl zip gd bcmath opcache \
+RUN apt-get update && apt-get install -y --no-install-recommends libicu-dev libzip-dev libpng-dev libxslt1-dev unzip \
+    && docker-php-ext-install pdo_mysql intl zip gd bcmath opcache xsl \
     && a2enmod rewrite \
     && echo 'ServerName localhost' >> /etc/apache2/apache2.conf \
     && sed -ri 's!/var/www/html!/var/www/html/public!g' /etc/apache2/sites-available/*.conf \

@@ -50,6 +50,12 @@ class User extends Authenticatable // implements MustVerifyEmail
         ];
     }
 
+    /** Cuentas de la demo: no se pueden editar ni borrar para que la demo siga funcionando. */
+    public function isDemoAccount(): bool
+    {
+        return config('app.demo') && str_ends_with($this->email, '@minierp.test');
+    }
+
     /**
      * Get the user's initials
      */

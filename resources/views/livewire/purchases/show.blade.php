@@ -95,7 +95,7 @@
         </div>
 
         <div class="space-y-4">
-            <div class="rounded-xl border border-zinc-200 p-5 text-sm dark:border-zinc-700">
+            <div class="rounded-xl border border-zinc-200/80 bg-white shadow-xs p-5 text-sm dark:border-zinc-700 dark:bg-zinc-900">
                 <flux:heading class="mb-3">Proveedor</flux:heading>
                 <div class="font-medium">{{ $order->supplier->name }}</div>
                 <dl class="mt-2 space-y-1 text-zinc-600 dark:text-zinc-400">
@@ -105,7 +105,7 @@
                     <div>Crédito: {{ $order->supplier->payment_days ? $order->supplier->payment_days.' días' : 'Contado' }}</div>
                 </dl>
             </div>
-            <div class="rounded-xl border border-zinc-200 p-5 text-sm dark:border-zinc-700">
+            <div class="rounded-xl border border-zinc-200/80 bg-white shadow-xs p-5 text-sm dark:border-zinc-700 dark:bg-zinc-900">
                 <flux:heading class="mb-3">Seguimiento</flux:heading>
                 <dl class="space-y-1 text-zinc-600 dark:text-zinc-400">
                     <div>Ordenada: {{ $order->ordered_at?->format('d/m/Y') ?? '—' }}</div>

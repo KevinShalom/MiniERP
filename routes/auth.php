@@ -9,8 +9,11 @@ Route::middleware('guest')->group(function () {
     Volt::route('login', 'auth.login')
         ->name('login');
 
-    Volt::route('register', 'auth.register')
-        ->name('register');
+    // En producción las cuentas las crea un administrador; el registro abierto solo existe en la demo.
+    if (config('app.demo') || config('minierp.registration')) {
+        Volt::route('register', 'auth.register')
+            ->name('register');
+    }
 
     Volt::route('forgot-password', 'auth.forgot-password')
         ->name('password.request');

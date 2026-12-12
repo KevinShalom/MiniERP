@@ -23,8 +23,14 @@ class Index extends Component
 
     public ?string $description = null;
 
+    public function mount(): void
+    {
+        $this->authorize('productos.gestionar');
+    }
+
     public function create(): void
     {
+        $this->authorize('productos.gestionar');
         $this->resetValidation();
         $this->reset(['editingId', 'name', 'description']);
         $this->showForm = true;
@@ -32,6 +38,7 @@ class Index extends Component
 
     public function edit(Category $category): void
     {
+        $this->authorize('productos.gestionar');
         $this->resetValidation();
         $this->editingId = $category->id;
         $this->name = $category->name;
@@ -41,6 +48,7 @@ class Index extends Component
 
     public function save(): void
     {
+        $this->authorize('productos.gestionar');
         $data = $this->validate([
             'name' => ['required', 'string', 'max:100', Rule::unique('categories', 'name')->ignore($this->editingId)],
             'description' => ['nullable', 'string', 'max:255'],
@@ -53,6 +61,7 @@ class Index extends Component
 
     public function delete(Category $category): void
     {
+        $this->authorize('productos.gestionar');
         if ($category->products()->exists()) {
             $this->failure("No se puede borrar «{$category->name}» porque tiene productos.");
 

@@ -33,6 +33,8 @@ class Form extends Component
 
     public function mount(?PurchaseOrder $order = null): void
     {
+        $this->authorize('compras.gestionar');
+
         if ($order?->exists) {
             if (! $order->isDraft()) {
                 $this->redirectRoute('purchases.show', $order, navigate: true);
@@ -75,6 +77,7 @@ class Form extends Component
     /** Agrega los productos en o bajo su mínimo con la cantidad para llegar al doble del mínimo. */
     public function fillSuggested(): void
     {
+        $this->authorize('compras.gestionar');
         $existing = collect($this->items)->pluck('product_id')->filter()->all();
         $suggested = collect(app(PurchaseService::class)->suggestedItems())
             ->reject(fn ($i) => in_array($i['product_id'], $existing, true))
@@ -128,6 +131,7 @@ class Form extends Component
 
     public function save(bool $place = false): void
     {
+        $this->authorize('compras.gestionar');
         $this->validate([
             'supplier_id' => ['required', 'exists:suppliers,id'],
             'expected_at' => ['nullable', 'date'],

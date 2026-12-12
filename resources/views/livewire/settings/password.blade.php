@@ -16,6 +16,12 @@ new class extends Component {
      */
     public function updatePassword(): void
     {
+        if (Auth::user()->isDemoAccount()) {
+            $this->addError('current_password', 'Las cuentas de la demo no se pueden modificar.');
+
+            return;
+        }
+
         try {
             $validated = $this->validate([
                 'current_password' => ['required', 'string', 'current_password'],

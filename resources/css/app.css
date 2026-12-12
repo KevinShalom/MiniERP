@@ -23,16 +23,17 @@
     --color-zinc-900: #171717;
     --color-zinc-950: #0a0a0a;
 
-    --color-accent: var(--color-neutral-800);
-    --color-accent-content: var(--color-neutral-800);
+    /* Color de marca: azul cielo (botones primarios, enlaces y selección) */
+    --color-accent: var(--color-sky-600);
+    --color-accent-content: var(--color-sky-700);
     --color-accent-foreground: var(--color-white);
 }
 
 @layer theme {
     .dark {
-        --color-accent: var(--color-white);
-        --color-accent-content: var(--color-white);
-        --color-accent-foreground: var(--color-neutral-800);
+        --color-accent: var(--color-sky-500);
+        --color-accent-content: var(--color-sky-400);
+        --color-accent-foreground: var(--color-white);
     }
 }
 
@@ -67,4 +68,53 @@ select:focus[data-flux-control] {
 
 [x-cloak] {
     display: none !important;
+}
+
+/* Sidebar oscuro con un toque de azul, igual que el panel del login */
+.app-sidebar {
+    background-image: linear-gradient(180deg, #0b1220 0%, #0c1a2b 60%, #0b2236 100%);
+}
+
+/* Fondo del área de trabajo: gris muy claro para que resalten las tarjetas blancas */
+.app-surface {
+    background-color: #f6f8fb;
+}
+
+.dark .app-surface {
+    background-color: var(--color-zinc-800);
+}
+
+/* Tablas como tarjetas blancas sobre el fondo gris */
+.app-surface ui-table-scroll-area {
+    background-color: #fff;
+    border: 1px solid rgb(228 228 231 / 0.8);
+    border-radius: 0.75rem;
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
+}
+
+.app-surface [data-flux-column] {
+    background-color: #f9fafb;
+}
+
+.app-surface [data-flux-column]:first-child,
+.app-surface [data-flux-cell]:first-child {
+    padding-inline-start: 1rem;
+}
+
+.app-surface [data-flux-column]:last-child,
+.app-surface [data-flux-cell]:last-child {
+    padding-inline-end: 1rem;
+}
+
+.app-surface tr:last-child > [data-flux-cell] {
+    border-bottom: 0;
+}
+
+.dark .app-surface ui-table-scroll-area {
+    background-color: var(--color-zinc-900);
+    border-color: var(--color-zinc-700);
+}
+
+.dark .app-surface [data-flux-column] {
+    background-color: rgb(255 255 255 / 0.03);
 }

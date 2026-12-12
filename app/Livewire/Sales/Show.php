@@ -32,24 +32,29 @@ class Show extends Component
 
     public function mount(Sale $sale): void
     {
+        $this->authorize('ventas.gestionar');
+
         $this->sale = $sale;
         $this->flashSuccess = session('sale.success');
     }
 
     public function confirm(SaleService $service): void
     {
+        $this->authorize('ventas.gestionar');
         $this->attempt(fn () => $service->confirm($this->sale, auth()->user()), 'Venta confirmada: se descontó el inventario.');
         $this->sale->refresh();
     }
 
     public function cancel(SaleService $service): void
     {
+        $this->authorize('ventas.gestionar');
         $this->attempt(fn () => $service->cancel($this->sale, auth()->user()), 'Venta cancelada.');
         $this->sale->refresh();
     }
 
     public function sendByEmail(): void
     {
+        $this->authorize('ventas.gestionar');
         $email = $this->sale->customer->email;
 
         if (! $email) {
@@ -67,6 +72,7 @@ class Show extends Component
 
     public function openPayment(): void
     {
+        $this->authorize('ventas.gestionar');
         $this->resetValidation();
         $this->amount = number_format($this->sale->balance(), 2, '.', '');
         $this->payment_form = '03';
@@ -77,6 +83,7 @@ class Show extends Component
 
     public function registerPayment(SaleService $service): void
     {
+        $this->authorize('ventas.gestionar');
         $this->validate([
             'amount' => ['required', 'numeric', 'gt:0'],
             'payment_form' => ['required', Rule::in(array_diff(array_keys(config('sat.formas_pago')), ['99']))],

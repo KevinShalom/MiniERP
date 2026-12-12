@@ -34,7 +34,7 @@
 
         <div class="space-y-4">
             @foreach ($roles as $r)
-                <div class="rounded-xl border border-zinc-200 p-4 text-sm dark:border-zinc-700">
+                <div class="rounded-xl border border-zinc-200/80 bg-white shadow-xs p-4 text-sm dark:border-zinc-700 dark:bg-zinc-900">
                     <div class="font-semibold">{{ ucfirst($r->name) }}</div>
                     <div class="mt-2 flex flex-wrap gap-1">
                         @if ($r->name === 'admin')
