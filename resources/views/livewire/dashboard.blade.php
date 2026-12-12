@@ -1,0 +1,106 @@
+@php use App\Support\Money; @endphp
+
+<div>
+    <x-page-header title="Dashboard" :subtitle="'Resumen al '.now()->translatedFormat('j \\d\\e F \\d\\e Y')">
+        @can('ventas.gestionar')
+            <flux:button variant="primary" icon="plus" :href="route('sales.create')" wire:navigate>Nueva venta</flux:button>
+        @endcan
+    </x-page-header>
+
+    <div @class(['grid gap-4 sm:grid-cols-2', 'xl:grid-cols-4' => auth()->user()->can('ventas.gestionar')])>
+        @can('ventas.gestionar')
+        <x-stat-card label="Ventas del mes" :value="Money::format($salesThisMonth)" icon="arrow-trending-up"
+            :tone="$growth === null ? 'zinc' : ($growth >= 0 ? 'green' : 'red')"
+            :hint="$growth === null ? 'Sin ventas el mes anterior' : (($growth >= 0 ? '+' : '').number_format($growth, 1).'% vs mismo periodo del mes anterior')" />
+        <x-stat-card label="Cuentas por cobrar" :value="Money::format($receivableTotal)" icon="banknotes" tone="red"
+            :hint="'Vencido: '.Money::format($overdueTotal)" />
+        @endcan
+        <x-stat-card label="Valor del inventario (costo)" :value="Money::format($inventoryValue)" icon="cube" tone="blue" hint="Stock × costo promedio" />
+        <x-stat-card label="Productos con stock bajo" :value="$lowStockCount" icon="exclamation-triangle" tone="amber" hint="En o por debajo del mínimo" />
+    </div>
+
+    <div class="mt-6 grid gap-4 lg:grid-cols-3">
+        <div class="rounded-xl border border-zinc-200 p-5 lg:col-span-2 dark:border-zinc-700">
+            <flux:heading>Ventas de los últimos 6 meses</flux:heading>
+            <div class="mt-6 flex h-56 items-end gap-3">
+                @foreach ($chart as $bar)
+                    <div class="flex h-full flex-1 flex-col items-center justify-end gap-2">
+                        <span class="text-xs tabular-nums text-zinc-500">{{ $bar['total'] > 0 ? '$'.number_format($bar['total'] / 1000, 1).'k' : '' }}</span>
+                        <div class="w-full rounded-t-md bg-sky-500 transition-all dark:bg-sky-400"
+                             style="height: {{ max(($bar['total'] / $chartMax) * 100, 1) }}%"
+                             title="{{ Money::format($bar['total']) }}"></div>
+                        <span class="text-xs text-zinc-500">{{ $bar['label'] }}</span>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+
+        <div class="rounded-xl border border-zinc-200 p-5 dark:border-zinc-700">
+            <div class="flex items-center justify-between">
+                <flux:heading>Stock bajo</flux:heading>
+                <flux:link :href="route('products.index', ['lowStock' => 1])" wire:navigate class="text-sm">Ver todos</flux:link>
+            </div>
+            <ul class="mt-4 divide-y divide-zinc-100 dark:divide-zinc-800">
+                @forelse ($lowStock as $product)
+                    <li class="flex items-center justify-between py-2 text-sm">
+                        <div class="min-w-0">
+                            <div class="truncate font-medium">{{ $product->name }}</div>
+                            <div class="text-xs text-zinc-500">{{ $product->sku }} · mín. {{ $product->min_stock }}</div>
+                        </div>
+                        <flux:badge size="sm" :color="$product->stock == 0 ? 'red' : 'amber'">{{ $product->stock }}</flux:badge>
+                    </li>
+                @empty
+                    <li class="py-6 text-center text-sm text-zinc-500">Todo el inventario está en niveles sanos.</li>
+                @endforelse
+            </ul>
+        </div>
+    </div>
+
+    <div class="mt-6 grid gap-4 lg:grid-cols-2">
+        <div class="rounded-xl border border-zinc-200 p-5 dark:border-zinc-700">
+            <flux:heading>Productos más vendidos (90 días)</flux:heading>
+            <ul class="mt-4 space-y-3">
+                @php $topMax = max((float) $topProducts->max('amount'), 1); @endphp
+                @forelse ($topProducts as $row)
+                    <li class="text-sm">
+                        <div class="flex justify-between gap-2">
+                            <span class="truncate">{{ $row->description }}</span>
+                            <span class="tabular-nums text-zinc-500">{{ $row->qty }} pzas · {{ Money::format($row->amount) }}</span>
+                        </div>
+                        <div class="mt-1 h-1.5 rounded-full bg-zinc-100 dark:bg-zinc-800">
+                            <div class="h-1.5 rounded-full bg-emerald-500" style="width: {{ ($row->amount / $topMax) * 100 }}%"></div>
+                        </div>
+                    </li>
+                @empty
+                    <li class="py-6 text-center text-sm text-zinc-500">Aún no hay ventas confirmadas.</li>
+                @endforelse
+            </ul>
+        </div>
+
+        @can('ventas.gestionar')
+        <div class="rounded-xl border border-zinc-200 p-5 dark:border-zinc-700">
+            <flux:heading>Últimas ventas</flux:heading>
+            <ul class="mt-4 divide-y divide-zinc-100 dark:divide-zinc-800">
+                @forelse ($recentSales as $sale)
+                    <li class="flex items-center justify-between py-2 text-sm">
+                        <div class="min-w-0">
+                            @can('ventas.gestionar')
+                                <flux:link :href="route('sales.show', $sale)" wire:navigate class="font-medium">{{ $sale->displayFolio() }}</flux:link>
+                            @else
+                                <span class="font-medium">{{ $sale->displayFolio() }}</span>
+                            @endcan
+                            <div class="truncate text-xs text-zinc-500">{{ $sale->customer->name }}</div>
+                        </div>
+                        <div class="text-right">
+                            <div class="tabular-nums">{{ Money::format($sale->total) }}</div>
+                            <flux:badge size="sm" :color="$sale->status->color()">{{ $sale->status->label() }}</flux:badge>
+                        </div>
+                    </li>
+                @empty
+                    <li class="py-6 text-center text-sm text-zinc-500">Sin ventas registradas.</li>
+                @endforelse
+            </ul>
+        </div>
+        @endcan
+    </div>
+</div>

@@ -1,0 +1,97 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\PaymentStatus;
+use App\Enums\SaleStatus;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Sale extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'customer_id', 'user_id', 'status', 'issued_at', 'due_date', 'payment_method',
+        'payment_form', 'notes',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'status' => SaleStatus::class,
+            'issued_at' => 'date',
+            'due_date' => 'date',
+            'subtotal' => 'decimal:2',
+            'tax' => 'decimal:2',
+            'total' => 'decimal:2',
+            'paid_total' => 'decimal:2',
+            'confirmed_at' => 'datetime',
+            'cancelled_at' => 'datetime',
+        ];
+    }
+
+    public function customer(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class)->withTrashed();
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function items(): HasMany
+    {
+        return $this->hasMany(SaleItem::class);
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class)->latest('paid_at');
+    }
+
+    public function scopeConfirmed(Builder $query): Builder
+    {
+        return $query->where('status', SaleStatus::Confirmada);
+    }
+
+    public function scopeWithBalance(Builder $query): Builder
+    {
+        return $query->confirmed()->whereColumn('paid_total', '<', 'total');
+    }
+
+    public function balance(): float
+    {
+        return round((float) $this->total - (float) $this->paid_total, 2);
+    }
+
+    public function paymentStatus(): PaymentStatus
+    {
+        return match (true) {
+            $this->balance() <= 0 => PaymentStatus::Pagada,
+            (float) $this->paid_total > 0 => PaymentStatus::Parcial,
+            default => PaymentStatus::Pendiente,
+        };
+    }
+
+    public function isOverdue(): bool
+    {
+        return $this->status === SaleStatus::Confirmada
+            && $this->balance() > 0
+            && $this->due_date->isPast();
+    }
+
+    public function isDraft(): bool
+    {
+        return $this->status === SaleStatus::Borrador;
+    }
+
+    public function displayFolio(): string
+    {
+        return $this->folio ?? 'Borrador #'.$this->id;
+    }
+}

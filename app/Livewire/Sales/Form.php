@@ -1,0 +1,188 @@
+<?php
+
+namespace App\Livewire\Sales;
+
+use App\Livewire\Concerns\HasFlashMessages;
+use App\Models\Customer;
+use App\Models\Product;
+use App\Models\Sale;
+use App\Services\SaleService;
+use Illuminate\Validation\Rule;
+use Livewire\Attributes\Computed;
+use Livewire\Attributes\Layout;
+use Livewire\Component;
+
+#[Layout('components.layouts.app')]
+class Form extends Component
+{
+    use HasFlashMessages;
+
+    public ?Sale $sale = null;
+
+    public ?string $customer_id = null;
+
+    public string $issued_at = '';
+
+    public string $payment_method = 'PUE';
+
+    public string $payment_form = '01';
+
+    public ?string $notes = null;
+
+    /** @var array<int, array{product_id: string|null, quantity: int|string, unit_price: string}> */
+    public array $items = [];
+
+    public function mount(?Sale $sale = null): void
+    {
+        if ($sale?->exists) {
+            if (! $sale->isDraft()) {
+                $this->redirectRoute('sales.show', $sale, navigate: true);
+
+                return;
+            }
+
+            $this->sale = $sale;
+            $this->customer_id = (string) $sale->customer_id;
+            $this->issued_at = $sale->issued_at->toDateString();
+            $this->payment_method = $sale->payment_method;
+            $this->payment_form = $sale->payment_form;
+            $this->notes = $sale->notes;
+            $this->items = $sale->items->map(fn ($i) => [
+                'product_id' => (string) $i->product_id,
+                'quantity' => $i->quantity,
+                'unit_price' => (string) $i->unit_price,
+            ])->all();
+        } else {
+            $this->issued_at = now()->toDateString();
+            $this->addItem();
+        }
+    }
+
+    public function addItem(): void
+    {
+        $this->items[] = ['product_id' => null, 'quantity' => 1, 'unit_price' => ''];
+    }
+
+    public function removeItem(int $index): void
+    {
+        unset($this->items[$index]);
+        $this->items = array_values($this->items);
+
+        if ($this->items === []) {
+            $this->addItem();
+        }
+    }
+
+    public function updatedCustomerId(): void
+    {
+        // Contado -> PUE/efectivo; crédito -> PPD/por definir (regla del SAT).
+        $customer = Customer::find($this->customer_id);
+
+        if ($customer) {
+            $this->payment_method = $customer->credit_days > 0 ? 'PPD' : 'PUE';
+            $this->payment_form = $customer->credit_days > 0 ? '99' : '01';
+        }
+    }
+
+    public function updatedPaymentMethod(): void
+    {
+        if ($this->payment_method === 'PPD') {
+            $this->payment_form = '99';
+        } elseif ($this->payment_form === '99') {
+            $this->payment_form = '01';
+        }
+    }
+
+    public function updatedItems($value, string $key): void
+    {
+        // Al elegir producto, propone su precio de lista.
+        if (str_ends_with($key, '.product_id')) {
+            $index = (int) explode('.', $key)[0];
+            $product = $this->products->firstWhere('id', (int) $value);
+            $this->items[$index]['unit_price'] = $product ? (string) $product->price : '';
+        }
+    }
+
+    #[Computed]
+    public function products()
+    {
+        return Product::active()->orderBy('name')->get(['id', 'sku', 'name', 'price', 'tax_rate', 'stock']);
+    }
+
+    #[Computed]
+    public function totals(): array
+    {
+        $subtotal = 0;
+        $tax = 0;
+        $lines = [];
+
+        foreach ($this->items as $i => $item) {
+            $product = $this->products->firstWhere('id', (int) $item['product_id']);
+            $line = round((int) $item['quantity'] * (float) $item['unit_price'], 2);
+            $lineTax = $product ? round($line * (float) $product->tax_rate, 2) : 0;
+            $lines[$i] = [
+                'subtotal' => $line,
+                'stock' => $product?->stock,
+                'short' => $product && (int) $item['quantity'] > $product->stock,
+            ];
+            $subtotal += $line;
+            $tax += $lineTax;
+        }
+
+        return ['lines' => $lines, 'subtotal' => $subtotal, 'tax' => $tax, 'total' => $subtotal + $tax];
+    }
+
+    public function save(bool $confirm = false): void
+    {
+        $service = app(SaleService::class);
+
+        $this->validate([
+            'customer_id' => ['required', 'exists:customers,id'],
+            'issued_at' => ['required', 'date'],
+            'payment_method' => ['required', Rule::in(array_keys(config('sat.metodos_pago')))],
+            'payment_form' => ['required', Rule::in(array_keys(config('sat.formas_pago')))],
+            'notes' => ['nullable', 'string', 'max:1000'],
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.product_id' => ['required', 'distinct', 'exists:products,id'],
+            'items.*.quantity' => ['required', 'integer', 'min:1'],
+            'items.*.unit_price' => ['required', 'numeric', 'gt:0'],
+        ], [
+            'items.*.product_id.required' => 'Elige un producto.',
+            'items.*.product_id.distinct' => 'Producto repetido: ajusta la cantidad en una sola línea.',
+        ], [
+            'customer_id' => 'cliente',
+            'items.*.quantity' => 'cantidad',
+            'items.*.unit_price' => 'precio',
+        ]);
+
+        $sale = null;
+
+        $ok = $this->attempt(function () use ($service, $confirm, &$sale) {
+            $sale = $service->saveDraft($this->sale, [
+                'customer_id' => (int) $this->customer_id,
+                'issued_at' => $this->issued_at,
+                'payment_method' => $this->payment_method,
+                'payment_form' => $this->payment_form,
+                'notes' => $this->notes,
+            ], $this->items, auth()->user());
+
+            $this->sale = $sale;
+
+            if ($confirm) {
+                $service->confirm($sale, auth()->user());
+            }
+        });
+
+        if ($ok) {
+            session()->flash('sale.success', $confirm ? 'Venta confirmada: se descontó el inventario.' : 'Borrador guardado.');
+            $this->redirectRoute('sales.show', $sale, navigate: true);
+        }
+    }
+
+    public function render()
+    {
+        return view('livewire.sales.form', [
+            'customers' => Customer::orderBy('name')->get(['id', 'name', 'rfc', 'credit_days']),
+        ])->title($this->sale ? 'Editar '.$this->sale->displayFolio() : 'Nueva venta');
+    }
+}
