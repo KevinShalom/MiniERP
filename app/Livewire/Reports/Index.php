@@ -3,6 +3,7 @@
 namespace App\Livewire\Reports;
 
 use App\Http\Controllers\ReportExportController;
+use App\Models\Warehouse;
 use App\Reports\ReportQueries;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -29,6 +30,9 @@ class Index extends Component
 
     #[Url]
     public string $to = '';
+
+    #[Url(except: '')]
+    public string $warehouse = '';
 
     public function mount(): void
     {
@@ -63,7 +67,7 @@ class Index extends Component
             'ventas' => $q->salesByMonth(),
             'clientes' => $q->salesByCustomer(),
             'productos' => $q->salesByProduct(),
-            'inventario' => $q->inventoryValuation(),
+            'inventario' => $q->inventoryValuation(Warehouse::find($this->warehouse ?: null)),
             'compras' => $q->purchasesBySupplier(),
             default => abort(404),
         };
@@ -71,6 +75,8 @@ class Index extends Component
         return view('livewire.reports.index', [
             'rows' => $rows,
             'tabs' => array_intersect_key(self::TABS, array_flip($this->allowedTabs())),
+            'warehouses' => Warehouse::orderBy('code')->get(),
+            'byWarehouse' => $this->tab === 'inventario' && ! $this->warehouse ? $q->valuationByWarehouse() : collect(),
         ]);
     }
 }

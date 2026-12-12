@@ -3,7 +3,7 @@
 <div>
     <x-page-header title="Reportes" subtitle="Lo que ves en pantalla es lo que se descarga en Excel">
         <flux:button variant="primary" icon="arrow-down-tray"
-            :href="route('reports.export', ['report' => $tab, 'from' => $from, 'to' => $to])">Exportar a Excel</flux:button>
+            :href="route('reports.export', ['report' => $tab, 'from' => $from, 'to' => $to, 'warehouse' => $warehouse])">Exportar a Excel</flux:button>
     </x-page-header>
 
     <div class="mb-4 flex flex-wrap gap-1 rounded-lg bg-zinc-100 p-1 dark:bg-zinc-800">
@@ -28,7 +28,17 @@
             <flux:button size="sm" variant="ghost" wire:click="setRange('anio')">Este año</flux:button>
         </div>
     @else
-        <flux:text class="mb-6">Existencias al {{ now()->translatedFormat('j \\d\\e F \\d\\e Y') }}, valorizadas al costo promedio y al precio de venta.</flux:text>
+        <div class="mb-6 flex flex-wrap items-center gap-3">
+            <div class="w-full sm:w-64">
+                <flux:select wire:model.live="warehouse">
+                    <flux:select.option value="">Todos los almacenes</flux:select.option>
+                    @foreach ($warehouses as $w)
+                        <flux:select.option :value="$w->id">{{ $w->label() }}</flux:select.option>
+                    @endforeach
+                </flux:select>
+            </div>
+            <flux:text>Existencias al {{ now()->translatedFormat('j \\d\\e F \\d\\e Y') }}, valorizadas al costo promedio y al precio de venta.</flux:text>
+        </div>
     @endif
 
     <div wire:loading.class="opacity-50" class="transition-opacity">
@@ -165,11 +175,26 @@
                     <x-stat-card label="Valor a costo" :value="Money::format($rows->sum('value'))" tone="blue" />
                     <x-stat-card label="Valor a precio de venta" :value="Money::format($rows->sum('retail_value'))" tone="green" :hint="'Utilidad potencial: '.Money::format($rows->sum('retail_value') - $rows->sum('value'))" />
                 </div>
+                @if ($byWarehouse->isNotEmpty())
+                    @php $maxValue = max($byWarehouse->max('value'), 1); @endphp
+                    <div class="mb-6 rounded-xl border border-zinc-200/80 bg-white p-5 shadow-xs dark:border-zinc-700 dark:bg-zinc-900">
+                        <flux:heading class="mb-4">Valor por almacén</flux:heading>
+                        <div class="space-y-3">
+                            @foreach ($byWarehouse as $w)
+                                <div class="text-sm">
+                                    <div class="flex justify-between gap-2"><span><flux:badge size="sm">{{ $w['code'] }}</flux:badge> {{ $w['name'] }}</span><span class="tabular-nums text-zinc-500">{{ number_format($w['pieces']) }} pzas · {{ Money::format($w['value']) }}</span></div>
+                                    <div class="mt-1 h-2 rounded-full bg-zinc-100 dark:bg-zinc-800"><div class="h-2 rounded-full bg-sky-500" style="width: {{ $w['value'] / $maxValue * 100 }}%"></div></div>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
                 <flux:table>
                     <flux:table.columns>
                         <flux:table.column>SKU</flux:table.column>
                         <flux:table.column>Producto</flux:table.column>
                         <flux:table.column>Categoría</flux:table.column>
+                        @if ($warehouse)<flux:table.column>Ubicación</flux:table.column>@endif
                         <flux:table.column align="end">Stock</flux:table.column>
                         <flux:table.column align="end">Costo prom.</flux:table.column>
                         <flux:table.column align="end">Valor a costo</flux:table.column>
@@ -182,6 +207,7 @@
                                 <flux:table.cell class="font-mono text-xs">{{ $r['sku'] }}</flux:table.cell>
                                 <flux:table.cell class="font-medium">{{ $r['name'] }}</flux:table.cell>
                                 <flux:table.cell>{{ $r['category'] }}</flux:table.cell>
+                                @if ($warehouse)<flux:table.cell class="text-zinc-500">{{ $r['location'] ?? '—' }}</flux:table.cell>@endif
                                 <flux:table.cell align="end">{{ $r['stock'] }}</flux:table.cell>
                                 <flux:table.cell align="end" class="tabular-nums">{{ Money::format($r['cost']) }}</flux:table.cell>
                                 <flux:table.cell align="end" class="tabular-nums">{{ Money::format($r['value']) }}</flux:table.cell>

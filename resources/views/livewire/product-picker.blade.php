@@ -6,7 +6,8 @@
         <div class="flex h-10 items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 shadow-xs dark:border-white/10 dark:bg-white/10">
             <span class="font-mono text-xs text-zinc-500">{{ $p->sku }}</span>
             <span class="min-w-0 flex-1 truncate text-sm text-zinc-900 dark:text-white">{{ $p->name }}</span>
-            <flux:badge size="sm" :color="$p->stock == 0 ? 'red' : ($p->isLowStock() ? 'amber' : 'zinc')">{{ $p->stock }} en stock</flux:badge>
+            @php $qty = $this->stockFor($p); @endphp
+            <flux:badge size="sm" :color="$qty == 0 ? 'red' : ($qty <= $p->min_stock ? 'amber' : 'zinc')">{{ $qty }} {{ $warehouseId ? 'aquí' : 'en stock' }}</flux:badge>
             <button type="button" wire:click="clear" class="text-zinc-400 hover:text-zinc-700 dark:hover:text-white" aria-label="Cambiar producto">
                 <flux:icon name="x-mark" class="size-4" />
             </button>
@@ -40,7 +41,8 @@
                     <span class="w-20 shrink-0 font-mono text-xs text-zinc-500">{{ $product->sku }}</span>
                     <span class="min-w-0 flex-1 truncate">{{ $product->name }}</span>
                     <span class="shrink-0 tabular-nums text-xs text-zinc-500">{{ Money::format($context === 'purchase' ? $product->cost : $product->price) }}</span>
-                    <span @class(['shrink-0 rounded px-1.5 text-xs tabular-nums', 'bg-red-100 text-red-700' => $product->stock == 0, 'bg-amber-100 text-amber-700' => $product->stock > 0 && $product->isLowStock(), 'bg-zinc-100 text-zinc-600 dark:bg-zinc-700 dark:text-zinc-300' => ! $product->isLowStock()])>{{ $product->stock }}</span>
+                    @php $qty = $this->stockFor($product); @endphp
+                    <span @class(['shrink-0 rounded px-1.5 text-xs tabular-nums', 'bg-red-100 text-red-700' => $qty == 0, 'bg-amber-100 text-amber-700' => $qty > 0 && $qty <= $product->min_stock, 'bg-zinc-100 text-zinc-600 dark:bg-zinc-700 dark:text-zinc-300' => $qty > $product->min_stock])>{{ $qty }}</span>
                 </button>
             @empty
                 <div class="px-2 py-6 text-center text-sm text-zinc-500">Sin resultados para «{{ $search }}».</div>

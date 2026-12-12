@@ -33,6 +33,7 @@ class AuditLog
             'Sale' => 'ventas',
             'PurchaseOrder' => 'compras',
             'Payment' => 'cobranza',
+            'Transfer' => 'traspasos',
             default => 'sistema',
         };
     }

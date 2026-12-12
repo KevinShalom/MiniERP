@@ -21,7 +21,11 @@
                 </flux:select>
             </div>
             <flux:input type="date" wire:model="issued_at" label="Fecha" />
-            <div></div>
+            <flux:select wire:model.live="warehouse_id" label="Surtir desde">
+                @foreach ($warehouses as $w)
+                    <flux:select.option :value="$w->id">{{ $w->label() }}</flux:select.option>
+                @endforeach
+            </flux:select>
             <flux:select wire:model.live="payment_method" label="Método de pago">
                 <flux:select.option value="PUE">PUE · Contado</flux:select.option>
                 <flux:select.option value="PPD">PPD · Crédito / parcialidades</flux:select.option>
@@ -46,10 +50,10 @@
                 @foreach ($items as $i => $item)
                     <div class="grid items-start gap-3 px-5 py-3 md:grid-cols-12" wire:key="item-{{ $item['uid'] }}">
                         <div class="md:col-span-6">
-                            <livewire:product-picker wire:model.live="items.{{ $i }}.product_id" context="sale" :invalid="$errors->has('items.'.$i.'.product_id')" :key="'sale-picker-'.$item['uid']" />
+                            <livewire:product-picker wire:model.live="items.{{ $i }}.product_id" context="sale" :warehouse-id="$warehouse_id" :invalid="$errors->has('items.'.$i.'.product_id')" :key="'sale-picker-'.$item['uid']" />
                             @error("items.$i.product_id") <flux:text class="mt-1 text-xs !text-red-600">{{ $message }}</flux:text> @enderror
                             @if ($t['lines'][$i]['short'] ?? false)
-                                <flux:text class="mt-1 text-xs !text-amber-600">Solo hay {{ $t['lines'][$i]['stock'] }} en stock: no podrás confirmar hasta que entre mercancía.</flux:text>
+                                <flux:text class="mt-1 text-xs !text-amber-600">En este almacén solo hay {{ $t['lines'][$i]['stock'] }}: traspasa mercancía o surte desde otro almacén.</flux:text>
                             @endif
                         </div>
                         <div class="md:col-span-2">

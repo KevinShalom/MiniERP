@@ -24,8 +24,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('productos/{product}/kardex', Livewire\Products\Kardex::class)->name('products.kardex');
     Route::get('categorias', Livewire\Categories\Index::class)
         ->middleware('permission:productos.gestionar')->name('categories.index');
-    Route::get('movimientos', Livewire\Inventory\Movements::class)
-        ->middleware('permission:inventario.gestionar')->name('movements.index');
+    Route::middleware('permission:inventario.gestionar')->group(function () {
+        Route::get('movimientos', Livewire\Inventory\Movements::class)->name('movements.index');
+        Route::get('almacenes', Livewire\Warehouses\Index::class)->name('warehouses.index');
+        Route::get('traspasos', Livewire\Transfers\Index::class)->name('transfers.index');
+        Route::get('traspasos/nuevo', Livewire\Transfers\Form::class)->name('transfers.create');
+        Route::get('traspasos/{transfer}/editar', Livewire\Transfers\Form::class)->name('transfers.edit');
+        Route::get('traspasos/{transfer}', Livewire\Transfers\Show::class)->name('transfers.show');
+    });
 
     // Ventas
     Route::middleware('permission:ventas.gestionar')->group(function () {

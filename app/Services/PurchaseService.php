@@ -9,6 +9,7 @@ use App\Models\Product;
 use App\Models\PurchaseOrder;
 use App\Models\Supplier;
 use App\Models\User;
+use App\Models\Warehouse;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -42,6 +43,7 @@ class PurchaseService
             $order ??= new PurchaseOrder(['user_id' => $user?->id, 'status' => PurchaseStatus::Borrador]);
             $order->fill([
                 'supplier_id' => $supplier->id,
+                'warehouse_id' => isset($data['warehouse_id']) && $data['warehouse_id'] ? Warehouse::findOrFail($data['warehouse_id'])->id : ($order->warehouse_id ?? Warehouse::default()->id),
                 'expected_at' => $data['expected_at'] ?? null,
                 'notes' => $data['notes'] ?? null,
             ]);
@@ -103,7 +105,7 @@ class PurchaseService
     public function receive(PurchaseOrder $order, array $quantities, ?User $user = null, ?Carbon $at = null): PurchaseOrder
     {
         return DB::transaction(function () use ($order, $quantities, $user, $at) {
-            $order = PurchaseOrder::lockForUpdate()->with('items.product')->findOrFail($order->id);
+            $order = PurchaseOrder::lockForUpdate()->with(['items.product', 'warehouse'])->findOrFail($order->id);
 
             if (! $order->status->canReceive()) {
                 throw new BusinessRuleException('Solo se reciben órdenes enviadas al proveedor.');
@@ -131,6 +133,7 @@ class PurchaseService
                     unitCost: (float) $item->unit_cost,
                     at: $at,
                     purchaseOrder: $order,
+                    warehouse: $order->warehouse,
                 );
 
                 $item->increment('received_quantity', $qty);

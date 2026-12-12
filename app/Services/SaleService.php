@@ -10,6 +10,7 @@ use App\Models\Payment;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\User;
+use App\Models\Warehouse;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -46,6 +47,7 @@ class SaleService
             $sale ??= new Sale(['user_id' => $user?->id, 'status' => SaleStatus::Borrador]);
             $sale->fill([
                 'customer_id' => $customer->id,
+                'warehouse_id' => isset($data['warehouse_id']) && $data['warehouse_id'] ? Warehouse::findOrFail($data['warehouse_id'])->id : ($sale->warehouse_id ?? Warehouse::default()->id),
                 'issued_at' => $issuedAt,
                 'due_date' => $issuedAt->copy()->addDays($customer->credit_days),
                 'payment_method' => $data['payment_method'] ?? ($customer->credit_days > 0 ? 'PPD' : 'PUE'),
@@ -89,7 +91,7 @@ class SaleService
     public function confirm(Sale $sale, ?User $user = null, ?Carbon $at = null): Sale
     {
         return DB::transaction(function () use ($sale, $user, $at) {
-            $sale = Sale::lockForUpdate()->with('items.product')->findOrFail($sale->id);
+            $sale = Sale::lockForUpdate()->with(['items.product', 'warehouse'])->findOrFail($sale->id);
 
             if (! $sale->isDraft()) {
                 throw new BusinessRuleException('La venta ya fue confirmada o cancelada.');
@@ -111,6 +113,7 @@ class SaleService
                     user: $user,
                     sale: $sale,
                     at: $at,
+                    warehouse: $sale->warehouse,
                 );
             }
 
@@ -129,7 +132,7 @@ class SaleService
     public function cancel(Sale $sale, ?User $user = null): Sale
     {
         return DB::transaction(function () use ($sale, $user) {
-            $sale = Sale::lockForUpdate()->with('items.product')->findOrFail($sale->id);
+            $sale = Sale::lockForUpdate()->with(['items.product', 'warehouse'])->findOrFail($sale->id);
 
             if ($sale->status === SaleStatus::Cancelada) {
                 throw new BusinessRuleException('La venta ya está cancelada.');
@@ -148,6 +151,7 @@ class SaleService
                         notes: 'Cancelación '.$sale->folio,
                         user: $user,
                         sale: $sale,
+                        warehouse: $sale->warehouse,
                     );
                 }
             }

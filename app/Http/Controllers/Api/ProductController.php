@@ -12,7 +12,7 @@ class ProductController extends Controller
     public function index(Request $request)
     {
         $products = Product::query()
-            ->with('category')
+            ->with(['category', 'stocks.warehouse'])
             ->search($request->string('search')->toString() ?: null)
             ->when($request->boolean('low_stock'), fn ($q) => $q->lowStock())
             ->when($request->filled('category_id'), fn ($q) => $q->where('category_id', $request->integer('category_id')))
@@ -24,6 +24,6 @@ class ProductController extends Controller
 
     public function show(Product $product)
     {
-        return new ProductResource($product->load('category'));
+        return new ProductResource($product->load(['category', 'stocks.warehouse']));
     }
 }

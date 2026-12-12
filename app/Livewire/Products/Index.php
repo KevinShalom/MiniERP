@@ -5,6 +5,8 @@ namespace App\Livewire\Products;
 use App\Livewire\Concerns\HasFlashMessages;
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\ProductStock;
+use App\Models\Warehouse;
 use App\Services\InventoryService;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
@@ -27,6 +29,9 @@ class Index extends Component
 
     #[Url(except: false)]
     public bool $lowStock = false;
+
+    #[Url(except: '')]
+    public string $warehouse = '';
 
     public bool $showForm = false;
 
@@ -55,11 +60,13 @@ class Index extends Component
 
     public int $initial_stock = 0;
 
+    public ?string $initial_warehouse_id = null;
+
     public bool $is_active = true;
 
     public function updated(string $property): void
     {
-        if (in_array($property, ['search', 'categoryId', 'lowStock'])) {
+        if (in_array($property, ['search', 'categoryId', 'lowStock', 'warehouse'])) {
             $this->resetPage();
         }
     }
@@ -68,6 +75,7 @@ class Index extends Component
     {
         $this->authorize('productos.gestionar');
         $this->resetForm();
+        $this->initial_warehouse_id = $this->warehouse ?: (string) Warehouse::default()->id;
         $this->showForm = true;
     }
 
@@ -102,6 +110,7 @@ class Index extends Component
             'tax_rate' => ['required', Rule::in(['0', '0.08', '0.16'])],
             'min_stock' => ['required', 'integer', 'min:0'],
             'initial_stock' => ['integer', 'min:0'],
+            'initial_warehouse_id' => ['nullable', 'exists:warehouses,id'],
             'is_active' => ['boolean'],
         ], attributes: [
             'sat_product_key' => 'clave SAT del producto',
@@ -111,7 +120,8 @@ class Index extends Component
         ]);
 
         $initialStock = (int) ($data['initial_stock'] ?? 0);
-        unset($data['initial_stock']);
+        $initialWarehouse = Warehouse::find($data['initial_warehouse_id'] ?? null) ?? Warehouse::default();
+        unset($data['initial_stock'], $data['initial_warehouse_id']);
         $data['sku'] = mb_strtoupper($data['sku']);
 
         if ($this->editingId) {
@@ -121,7 +131,7 @@ class Index extends Component
             $product = Product::create($data);
 
             if ($initialStock > 0) {
-                $inventory->entry($product, $initialStock, (float) $data['cost'], 'Inventario inicial', auth()->user());
+                $inventory->entry($product, $initialStock, (float) $data['cost'], 'Inventario inicial', auth()->user(), $initialWarehouse);
             }
 
             $this->success('Producto creado.');
@@ -142,23 +152,28 @@ class Index extends Component
         $this->resetValidation();
         $this->reset([
             'editingId', 'sku', 'name', 'description', 'category_id', 'sat_product_key', 'sat_unit_key',
-            'cost', 'price', 'tax_rate', 'min_stock', 'initial_stock', 'is_active',
+            'cost', 'price', 'tax_rate', 'min_stock', 'initial_stock', 'initial_warehouse_id', 'is_active',
         ]);
     }
 
     public function render()
     {
+        $warehouse = $this->warehouse ? Warehouse::find($this->warehouse) : null;
+
         $products = Product::query()
-            ->with('category')
+            ->with(['category', 'stocks.warehouse'])
             ->search($this->search)
             ->when($this->categoryId, fn ($q) => $q->where('category_id', $this->categoryId))
-            ->when($this->lowStock, fn ($q) => $q->active()->lowStock())
+            ->when($this->lowStock && ! $warehouse, fn ($q) => $q->active()->whereIn('id', ProductStock::query()->low()->pluck('product_stocks.product_id')))
+            ->when($this->lowStock && $warehouse, fn ($q) => $q->active()->whereIn('id', ProductStock::query()->low()->where('product_stocks.warehouse_id', $warehouse->id)->pluck('product_stocks.product_id')))
             ->orderBy('name')
             ->paginate(12);
 
         return view('livewire.products.index', [
             'products' => $products,
             'categories' => Category::orderBy('name')->get(),
+            'warehouses' => Warehouse::active()->orderBy('code')->get(),
+            'selectedWarehouse' => $warehouse,
         ]);
     }
 }

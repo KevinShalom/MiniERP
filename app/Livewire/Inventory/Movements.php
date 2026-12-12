@@ -6,6 +6,7 @@ use App\Enums\MovementType;
 use App\Livewire\Concerns\HasFlashMessages;
 use App\Models\Product;
 use App\Models\StockMovement;
+use App\Models\Warehouse;
 use App\Services\InventoryService;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
@@ -26,6 +27,9 @@ class Movements extends Component
     #[Url(except: '')]
     public string $search = '';
 
+    #[Url(except: '')]
+    public string $warehouse = '';
+
     public bool $showForm = false;
 
     /** Cambia para reiniciar el buscador de productos al abrir el formulario. */
@@ -33,6 +37,8 @@ class Movements extends Component
 
     // Formulario
     public ?string $productId = null;
+
+    public ?string $warehouseId = null;
 
     public string $movementType = 'entrada';
 
@@ -47,15 +53,18 @@ class Movements extends Component
         $this->authorize('inventario.gestionar');
 
         // Si llega desde el kardex con ?productId=, abre el formulario con ese producto.
+        $this->warehouseId = (string) Warehouse::default()->id;
+
         if ($id = request()->integer('productId')) {
             $this->productId = (string) $id;
+            $this->warehouseId = request('warehouseId') ? (string) request()->integer('warehouseId') : $this->warehouseId;
             $this->showForm = true;
         }
     }
 
     public function updated(string $property): void
     {
-        if (in_array($property, ['type', 'search'])) {
+        if (in_array($property, ['type', 'search', 'warehouse'])) {
             $this->resetPage();
         }
     }
@@ -65,6 +74,7 @@ class Movements extends Component
         $this->authorize('inventario.gestionar');
         $this->resetValidation();
         $this->reset(['productId', 'movementType', 'quantity', 'unitCost', 'notes']);
+        $this->warehouseId = $this->warehouse ?: (string) Warehouse::default()->id;
         $this->pickerKey++;
         $this->showForm = true;
     }
@@ -74,24 +84,26 @@ class Movements extends Component
         $this->authorize('inventario.gestionar');
         $this->validate([
             'productId' => ['required', 'exists:products,id'],
+            'warehouseId' => ['required', 'exists:warehouses,id'],
             'movementType' => ['required', Rule::in(array_map(fn ($t) => $t->value, MovementType::manual()))],
             'quantity' => ['required', 'integer', $this->movementType === 'ajuste' ? 'min:0' : 'min:1'],
             'unitCost' => ['nullable', 'numeric', 'min:0'],
             'notes' => ['nullable', 'string', 'max:255'],
-        ], attributes: ['productId' => 'producto', 'quantity' => 'cantidad']);
+        ], attributes: ['productId' => 'producto', 'quantity' => 'cantidad', 'warehouseId' => 'almacén']);
 
         $product = Product::findOrFail($this->productId);
+        $warehouse = Warehouse::findOrFail($this->warehouseId);
         $user = auth()->user();
 
         $ok = $this->attempt(fn () => match ($this->movementType) {
-            'entrada' => $inventory->entry($product, $this->quantity, $this->unitCost !== null && $this->unitCost !== '' ? (float) $this->unitCost : null, $this->notes, $user),
-            'salida' => $inventory->exit($product, $this->quantity, $this->notes, $user),
-            'ajuste' => $inventory->adjustTo($product, $this->quantity, $this->notes, $user),
+            'entrada' => $inventory->entry($product, $this->quantity, $this->unitCost !== null && $this->unitCost !== '' ? (float) $this->unitCost : null, $this->notes, $user, $warehouse),
+            'salida' => $inventory->exit($product, $this->quantity, $this->notes, $user, $warehouse),
+            'ajuste' => $inventory->adjustTo($product, $this->quantity, $this->notes, $user, $warehouse),
             default => abort(422),
-        }, "Movimiento registrado. Nuevo stock de {$product->sku}: ");
+        }, "Movimiento registrado en {$warehouse->code}. Nuevo stock de {$product->sku} ahí: ");
 
         if ($ok) {
-            $this->flashSuccess .= $product->fresh()->stock;
+            $this->flashSuccess .= $inventory->stockOf($product, $warehouse);
             $this->showForm = false;
         }
     }
@@ -99,8 +111,9 @@ class Movements extends Component
     public function render()
     {
         $movements = StockMovement::query()
-            ->with(['product', 'user'])
+            ->with(['product', 'user', 'warehouse'])
             ->when($this->type, fn ($q) => $q->where('type', $this->type))
+            ->when($this->warehouse, fn ($q) => $q->where('warehouse_id', $this->warehouse))
             ->when($this->search, fn ($q) => $q->whereHas('product', fn ($p) => $p->withTrashed()->search($this->search)))
             ->latest('id')
             ->paginate(15);
@@ -108,6 +121,8 @@ class Movements extends Component
         return view('livewire.inventory.movements', [
             'movements' => $movements,
             'selected' => $this->productId ? Product::find($this->productId) : null,
+            'selectedStock' => $this->productId && $this->warehouseId ? app(InventoryService::class)->stockOf(Product::findOrFail($this->productId), Warehouse::findOrFail($this->warehouseId)) : null,
+            'warehouses' => Warehouse::active()->orderBy('code')->get(),
         ]);
     }
 }

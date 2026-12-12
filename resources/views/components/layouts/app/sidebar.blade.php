@@ -22,7 +22,9 @@
                         <flux:navlist.item icon="tag" :href="route('categories.index')" :current="request()->routeIs('categories.*')" wire:navigate>Categorías</flux:navlist.item>
                     @endcan
                     @can('inventario.gestionar')
-                        <flux:navlist.item icon="arrows-right-left" :href="route('movements.index')" :current="request()->routeIs('movements.*')" wire:navigate>Movimientos</flux:navlist.item>
+                        <flux:navlist.item icon="adjustments-horizontal" :href="route('movements.index')" :current="request()->routeIs('movements.*')" wire:navigate>Movimientos</flux:navlist.item>
+                        <flux:navlist.item icon="building-office-2" :href="route('warehouses.index')" :current="request()->routeIs('warehouses.*')" wire:navigate>Almacenes</flux:navlist.item>
+                        <flux:navlist.item icon="arrows-right-left" :href="route('transfers.index')" :current="request()->routeIs('transfers.*')" wire:navigate>Traspasos</flux:navlist.item>
                     @endcan
                 </flux:navlist.group>
 

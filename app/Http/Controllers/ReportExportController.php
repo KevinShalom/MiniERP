@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Exports\ReportExport;
+use App\Models\Warehouse;
 use App\Reports\ReportQueries;
 use Illuminate\Http\Request;
 use Maatwebsite\Excel\Facades\Excel;
@@ -26,9 +27,9 @@ class ReportExportController extends Controller
             'productos' => ['Ventas por producto', ['SKU', 'Producto', 'Categoría', 'Piezas', 'Venta', 'Costo', 'Margen', 'Margen %'],
                 $q->salesByProduct()->map(fn ($r) => array_values($r))->all(),
                 ['D' => 'int', 'E' => 'money', 'F' => 'money', 'G' => 'money', 'H' => 'percent']],
-            'inventario' => ['Inventario valorizado', ['SKU', 'Producto', 'Categoría', 'Stock', 'Mínimo', 'Costo prom.', 'Valor a costo', 'Precio', 'Valor a precio', 'Estado'],
-                $q->inventoryValuation()->map(fn ($r) => array_values($r))->all(),
-                ['D' => 'int', 'E' => 'int', 'F' => 'money', 'G' => 'money', 'H' => 'money', 'I' => 'money']],
+            'inventario' => ['Inventario valorizado', ['SKU', 'Producto', 'Categoría', 'Ubicación', 'Stock', 'Mínimo', 'Costo prom.', 'Valor a costo', 'Precio', 'Valor a precio', 'Estado'],
+                $q->inventoryValuation(Warehouse::find($request->query('warehouse')))->map(fn ($r) => array_values($r))->all(),
+                ['E' => 'int', 'F' => 'int', 'G' => 'money', 'H' => 'money', 'I' => 'money', 'J' => 'money']],
             'compras' => ['Compras por proveedor', ['Proveedor', 'Órdenes', 'Total', 'Abiertas'],
                 $q->purchasesBySupplier()->map(fn ($r) => array_values($r))->all(),
                 ['B' => 'int', 'C' => 'money', 'D' => 'int']],

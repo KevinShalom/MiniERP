@@ -11,11 +11,12 @@
 | 5. Dashboard | KPIs, gráfica de 6 meses, top productos, stock bajo | ✅ |
 | 6. CFDI | XML 4.0 (sin timbrar) y PDF | ✅ |
 | 7. API | Sanctum + Resources + comando para generar tokens | ✅ |
-| 8. Calidad | 92 pruebas, Larastan nivel 5, Pint, GitHub Actions, Docker probado con MySQL | ✅ |
+| 8. Calidad | 105 pruebas, Larastan nivel 5, Pint, GitHub Actions, Docker probado con MySQL | ✅ |
 | 9b. Compras | Proveedores, OC con recepción parcial, OC sugerida por stock bajo | ✅ |
 | 9c. Reportes | Ventas, margen, inventario valorizado, compras; Excel; cotización PDF y correo | ✅ |
 | 9d. REP y bitácora | Complemento de pago 2.0, bitácora con spatie/activitylog, buscador de productos | ✅ |
 | 9e. CFDI y seguridad | Validación con XSD del SAT, sello con CSD de pruebas, endurecimiento de seguridad y SECURITY.md | ✅ |
+| 9f. Multialmacén | Almacenes, existencias/mínimo/ubicación por almacén, traspasos con tránsito, ventas y compras por almacén | ✅ |
 | 9. Presentación | Acceso demo por rol, landing, capturas y GIF en el README | ✅ |
 | 10. Deploy | Subir a GitHub y publicar una demo en línea | ⏳ |
 
@@ -31,6 +32,8 @@
 - **¿Por qué servicios?** Las reglas de negocio viven en `app/Services`. Livewire y la API llaman a los mismos métodos, así que se prueban una vez y no hay lógica duplicada.
 - **¿Cómo evitas que dos ventas vendan el mismo último producto?** `InventoryService::move()` usa una transacción con `lockForUpdate()` sobre el producto. La segunda venta espera, ve el stock actualizado y falla con stock insuficiente.
 - **¿Qué pasa si falla la tercera partida de una venta?** Todo está dentro de `DB::transaction`, se hace rollback y no se descuenta nada.
+- **¿Cómo manejas varios almacenes?** Cada producto tiene una existencia por almacén (`product_stocks`) y el total vive en `products.stock`. `InventoryService::move()` recibe el almacén, bloquea las dos filas y actualiza ambas en la misma transacción, así el total siempre es la suma. Un traspaso son dos movimientos: salida del origen al enviar y entrada al destino al recibir.
+- **¿Es un WMS?** No. Es control de inventario multialmacén con ubicación informativa. Un WMS agregaría lotes, caducidades, surtido por rutas y escaneo de códigos de barras.
 - **¿Qué es el kardex?** El historial de movimientos de un producto con el saldo después de cada uno. El stock del producto siempre es igual al último `stock_after`.
 - **¿Cómo calculas el costo?** Costo promedio ponderado: `(stock × costo actual + cantidad × costo nuevo) / stock nuevo`.
 - **¿PUE vs PPD?** PUE es pago en una sola exhibición (contado). PPD es en parcialidades o diferido (crédito), lleva forma de pago 99 y en la vida real requiere complemento de pago.

@@ -140,6 +140,7 @@
                     <div>Método: {{ $sale->payment_method }} · {{ config('sat.metodos_pago.'.$sale->payment_method) }}</div>
                     <div>Forma: {{ $sale->payment_form }} · {{ config('sat.formas_pago.'.$sale->payment_form) }}</div>
                     <div>Vence: {{ $sale->due_date->format('d/m/Y') }}</div>
+                    <div>Almacén: {{ $sale->warehouse?->label() ?? '—' }}</div>
                     <div>Vendedor: {{ $sale->user?->name ?? '—' }}</div>
                     @if ($sale->confirmed_at)<div>Confirmada: {{ $sale->confirmed_at->format('d/m/Y H:i') }}</div>@endif
                     @if ($sale->cancelled_at)<div>Cancelada: {{ $sale->cancelled_at->format('d/m/Y H:i') }}</div>@endif

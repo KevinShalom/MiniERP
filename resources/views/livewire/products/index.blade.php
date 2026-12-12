@@ -24,6 +24,14 @@
                 @endforeach
             </flux:select>
         </div>
+        <div class="w-full sm:w-56">
+            <flux:select wire:model.live="warehouse">
+                <flux:select.option value="">Todos los almacenes</flux:select.option>
+                @foreach ($warehouses as $w)
+                    <flux:select.option :value="$w->id">{{ $w->label() }}</flux:select.option>
+                @endforeach
+            </flux:select>
+        </div>
         <flux:checkbox wire:model.live="lowStock" label="Solo stock bajo" />
     </div>
 
@@ -34,7 +42,7 @@
             <flux:table.column>Categoría</flux:table.column>
             <flux:table.column align="end">Costo</flux:table.column>
             <flux:table.column align="end">Precio</flux:table.column>
-            <flux:table.column align="end">Stock</flux:table.column>
+            <flux:table.column align="end">{{ $selectedWarehouse ? 'Stock en '.$selectedWarehouse->code : 'Stock total' }}</flux:table.column>
             <flux:table.column>Estado</flux:table.column>
             <flux:table.column></flux:table.column>
         </flux:table.columns>
@@ -50,9 +58,16 @@
                     <flux:table.cell align="end" class="tabular-nums">{{ Money::format($product->cost) }}</flux:table.cell>
                     <flux:table.cell align="end" class="tabular-nums">{{ Money::format($product->price) }}</flux:table.cell>
                     <flux:table.cell align="end">
-                        <flux:badge size="sm" :color="$product->stock == 0 ? 'red' : ($product->isLowStock() ? 'amber' : 'zinc')">
-                            {{ $product->stock }}
-                        </flux:badge>
+                        @if ($selectedWarehouse)
+                            @php $ws = $product->stocks->firstWhere('warehouse_id', $selectedWarehouse->id); $qty = $ws?->stock ?? 0; @endphp
+                            <flux:badge size="sm" :color="$qty == 0 ? 'red' : ($ws?->isLow() ? 'amber' : 'zinc')">{{ $qty }}</flux:badge>
+                            @if ($ws?->location)<div class="mt-0.5 text-xs text-zinc-500">{{ $ws->location }}</div>@endif
+                        @else
+                            <flux:badge size="sm" :color="$product->stock == 0 ? 'red' : ($product->isLowStock() ? 'amber' : 'zinc')">{{ $product->stock }}</flux:badge>
+                            <div class="mt-0.5 text-[11px] text-zinc-500">
+                                {{ $product->stocks->where('stock', '>', 0)->sortBy(fn ($s) => $s->warehouse->code)->map(fn ($s) => $s->warehouse->code.' '.$s->stock)->join(' · ') ?: '—' }}
+                            </div>
+                        @endif
                     </flux:table.cell>
                     <flux:table.cell>
                         <flux:badge size="sm" :color="$product->is_active ? 'green' : 'zinc'">{{ $product->is_active ? 'Activo' : 'Inactivo' }}</flux:badge>
@@ -113,6 +128,11 @@
                 @unless ($editingId)
                     <flux:input wire:model="initial_stock" label="Inventario inicial" type="number" min="0"
                         description="Se registra como entrada en el kardex." />
+                    <flux:select wire:model="initial_warehouse_id" label="Almacén del inventario inicial">
+                        @foreach ($warehouses as $w)
+                            <flux:select.option :value="$w->id">{{ $w->label() }}</flux:select.option>
+                        @endforeach
+                    </flux:select>
                 @endunless
                 <div class="flex items-end">
                     <flux:switch wire:model="is_active" label="Activo" />

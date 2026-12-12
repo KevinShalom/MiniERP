@@ -27,7 +27,7 @@
 
         <div class="mt-16 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             @foreach ([
-                ['cube', 'Inventario', 'Entradas, salidas y ajustes por conteo físico. Kardex por producto y alertas de stock mínimo.'],
+                ['building-office-2', 'Multialmacén', 'Existencias, mínimos y ubicación por almacén, con traspasos que viajan en tránsito y kardex por almacén.'],
                 ['truck', 'Compras', 'Órdenes de compra a proveedores con recepción parcial que actualiza stock y costo promedio.'],
                 ['shopping-cart', 'Ventas', 'Cotización en borrador, confirmación con folio y descuento de stock en una sola transacción.'],
                 ['banknotes', 'Cobranza', 'Pagos parciales, saldos por cliente y antigüedad de saldos (por vencer, 30, 60, +60 días).'],

@@ -38,6 +38,23 @@ class Product extends Model
         return $this->belongsTo(Category::class);
     }
 
+    /** @return HasMany<ProductStock, $this> */
+    public function stocks(): HasMany
+    {
+        return $this->hasMany(ProductStock::class);
+    }
+
+    public function stockIn(?Warehouse $warehouse): int
+    {
+        if (! $warehouse) {
+            return $this->stock;
+        }
+
+        return (int) ($this->relationLoaded('stocks')
+            ? $this->stocks->firstWhere('warehouse_id', $warehouse->id)?->stock
+            : $this->stocks()->where('warehouse_id', $warehouse->id)->value('stock'));
+    }
+
     /** @return HasMany<StockMovement, $this> */
     public function movements(): HasMany
     {

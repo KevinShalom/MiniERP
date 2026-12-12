@@ -60,7 +60,9 @@ class ApiTest extends TestCase
             'items' => [['product_id' => $product->id, 'quantity' => 4]],
         ])->json('data.id');
 
-        $this->postJson("/api/sales/{$id}/confirm")->assertStatus(422)->assertJsonFragment(['message' => $product->fresh()->sku ? 'Stock insuficiente para '.$product->sku.' ('.$product->name.'): hay 1 y se requieren 4.' : '']);
+        $this->postJson("/api/sales/{$id}/confirm")
+            ->assertStatus(422)
+            ->assertJsonPath('message', fn ($m) => str_contains($m, 'Stock insuficiente para '.$product->sku) && str_contains($m, 'hay 1 y se requieren 4'));
     }
 
     public function test_warehouse_role_cannot_use_sales_api(): void

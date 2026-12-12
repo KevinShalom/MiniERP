@@ -70,7 +70,7 @@ class Show extends Component
 
     public function render()
     {
-        $this->order->load(['supplier', 'user', 'items.product', 'movements.user']);
+        $this->order->load(['supplier', 'user', 'warehouse', 'items.product', 'movements.user']);
 
         return view('livewire.purchases.show')->title($this->order->displayFolio());
     }

@@ -6,6 +6,7 @@ use App\Models\Product;
 use Illuminate\Database\Eloquent\Collection;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Modelable;
+use Livewire\Attributes\Reactive;
 use Livewire\Component;
 
 /**
@@ -28,20 +29,32 @@ class ProductPicker extends Component
 
     public bool $invalid = false;
 
+    /** Si se indica, las existencias mostradas son las de ese almacén. */
+    #[Reactive]
+    public ?string $warehouseId = null;
+
     #[Computed]
     public function results()
     {
         if (mb_strlen(trim($this->search)) < 1) {
-            return Product::active()->orderByDesc('updated_at')->limit(6)->get();
+            return Product::active()->with('stocks')->orderByDesc('updated_at')->limit(6)->get();
         }
 
-        return Product::active()->search(trim($this->search))->orderBy('name')->limit(8)->get();
+        return Product::active()->with('stocks')->search(trim($this->search))->orderBy('name')->limit(8)->get();
     }
 
     #[Computed]
     public function selected(): ?Product
     {
-        return $this->value ? Product::find($this->value) : null;
+        return $this->value ? Product::with('stocks')->find($this->value) : null;
+    }
+
+    /** Existencia a mostrar: del almacén elegido o el total. */
+    public function stockFor(Product $product): int
+    {
+        return $this->warehouseId
+            ? (int) $product->stocks->firstWhere('warehouse_id', (int) $this->warehouseId)?->stock
+            : $product->stock;
     }
 
     public function select(int $id): void

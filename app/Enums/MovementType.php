@@ -10,6 +10,8 @@ enum MovementType: string
     case Venta = 'venta';
     case Cancelacion = 'cancelacion';
     case Compra = 'compra';
+    case TraspasoSalida = 'traspaso_salida';
+    case TraspasoEntrada = 'traspaso_entrada';
 
     public function label(): string
     {
@@ -20,6 +22,8 @@ enum MovementType: string
             self::Venta => 'Venta',
             self::Cancelacion => 'Cancelación de venta',
             self::Compra => 'Recepción de compra',
+            self::TraspasoSalida => 'Traspaso (salida)',
+            self::TraspasoEntrada => 'Traspaso (entrada)',
         };
     }
 
@@ -28,6 +32,7 @@ enum MovementType: string
         return match ($this) {
             self::Entrada, self::Cancelacion => 'green',
             self::Compra => 'emerald',
+            self::TraspasoSalida, self::TraspasoEntrada => 'violet',
             self::Salida, self::Venta => 'red',
             self::Ajuste => 'amber',
         };

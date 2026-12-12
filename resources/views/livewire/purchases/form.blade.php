@@ -21,7 +21,11 @@
                 </flux:select>
             </div>
             <flux:input type="date" wire:model="expected_at" label="Fecha esperada" />
-            <div></div>
+            <flux:select wire:model="warehouse_id" label="Recibir en">
+                @foreach ($warehouses as $w)
+                    <flux:select.option :value="$w->id">{{ $w->label() }}</flux:select.option>
+                @endforeach
+            </flux:select>
             <div class="md:col-span-4">
                 <flux:input wire:model="notes" label="Notas" placeholder="Condiciones, referencia de cotización del proveedor…" />
             </div>

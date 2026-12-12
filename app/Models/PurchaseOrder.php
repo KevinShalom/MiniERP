@@ -20,7 +20,7 @@ class PurchaseOrder extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['supplier_id', 'user_id', 'status', 'expected_at', 'notes'];
+    protected $fillable = ['supplier_id', 'warehouse_id', 'user_id', 'status', 'expected_at', 'notes'];
 
     protected function casts(): array
     {
@@ -40,6 +40,12 @@ class PurchaseOrder extends Model
     public function supplier(): BelongsTo
     {
         return $this->belongsTo(Supplier::class)->withTrashed();
+    }
+
+    /** @return BelongsTo<Warehouse, $this> */
+    public function warehouse(): BelongsTo
+    {
+        return $this->belongsTo(Warehouse::class);
     }
 
     /** @return BelongsTo<User, $this> */

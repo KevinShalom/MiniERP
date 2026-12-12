@@ -23,7 +23,7 @@ class Sale extends Model
     use HasFactory;
 
     protected $fillable = [
-        'customer_id', 'user_id', 'status', 'issued_at', 'due_date', 'payment_method',
+        'customer_id', 'warehouse_id', 'user_id', 'status', 'issued_at', 'due_date', 'payment_method',
         'payment_form', 'notes',
     ];
 
@@ -46,6 +46,12 @@ class Sale extends Model
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class)->withTrashed();
+    }
+
+    /** @return BelongsTo<Warehouse, $this> */
+    public function warehouse(): BelongsTo
+    {
+        return $this->belongsTo(Warehouse::class);
     }
 
     /** @return BelongsTo<User, $this> */

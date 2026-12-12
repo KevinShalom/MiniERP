@@ -4,9 +4,11 @@ namespace App\Reports;
 
 use App\Enums\PurchaseStatus;
 use App\Models\Product;
+use App\Models\ProductStock;
 use App\Models\PurchaseOrder;
 use App\Models\Sale;
 use App\Models\SaleItem;
+use App\Models\Warehouse;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -101,17 +103,40 @@ class ReportQueries
             ]);
     }
 
-    /** Inventario valorizado a la fecha (no depende del rango). */
-    public function inventoryValuation(): Collection
+    /** Inventario valorizado a la fecha (no depende del rango), total o de un almacén. */
+    public function inventoryValuation(?Warehouse $warehouse = null): Collection
     {
-        return Product::query()->active()->with('category')->orderBy('sku')->get()
-            ->map(fn (Product $p) => [
-                'sku' => $p->sku, 'name' => $p->name, 'category' => $p->category ? $p->category->name : 'Sin categoría',
-                'stock' => $p->stock, 'min_stock' => $p->min_stock,
-                'cost' => (float) $p->cost, 'value' => $p->stock * (float) $p->cost,
-                'price' => (float) $p->price, 'retail_value' => $p->stock * (float) $p->price,
-                'status' => $p->stock == 0 ? 'Agotado' : ($p->isLowStock() ? 'Stock bajo' : 'OK'),
-            ]);
+        return Product::query()->active()->with(['category', 'stocks'])->orderBy('sku')->get()
+            ->map(function (Product $p) use ($warehouse) {
+                $ws = $warehouse ? $p->stocks->firstWhere('warehouse_id', $warehouse->id) : null;
+                $hasRow = $ws instanceof ProductStock;
+                $stock = $warehouse ? ($hasRow ? $ws->stock : 0) : $p->stock;
+                $min = $warehouse && $hasRow && $ws->min_stock !== null ? $ws->min_stock : $p->min_stock;
+
+                return [
+                    'sku' => $p->sku, 'name' => $p->name, 'category' => $p->category ? $p->category->name : 'Sin categoría',
+                    'location' => $hasRow ? $ws->location : null,
+                    'stock' => $stock, 'min_stock' => $min,
+                    'cost' => (float) $p->cost, 'value' => $stock * (float) $p->cost,
+                    'price' => (float) $p->price, 'retail_value' => $stock * (float) $p->price,
+                    'status' => $stock == 0 ? 'Agotado' : ($stock <= $min ? 'Stock bajo' : 'OK'),
+                ];
+            });
+    }
+
+    /** Valor del inventario por almacén. */
+    public function valuationByWarehouse(): Collection
+    {
+        return ProductStock::query()
+            ->join('products', 'products.id', '=', 'product_stocks.product_id')
+            ->join('warehouses', 'warehouses.id', '=', 'product_stocks.warehouse_id')
+            ->whereNull('products.deleted_at')
+            ->groupBy('warehouses.id', 'warehouses.code', 'warehouses.name')
+            ->selectRaw('warehouses.code, warehouses.name, SUM(product_stocks.stock) as pieces, SUM(product_stocks.stock * products.cost) as value')
+            ->orderBy('warehouses.code')
+            ->toBase()
+            ->get()
+            ->map(fn ($r) => ['code' => $r->code, 'name' => $r->name, 'pieces' => (int) $r->pieces, 'value' => (float) $r->value]);
     }
 
     public function purchasesBySupplier(): Collection

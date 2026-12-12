@@ -6,6 +6,7 @@ use App\Livewire\Concerns\HasFlashMessages;
 use App\Models\Product;
 use App\Models\PurchaseOrder;
 use App\Models\Supplier;
+use App\Models\Warehouse;
 use App\Services\PurchaseService;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
@@ -23,6 +24,8 @@ class Form extends Component
     public ?PurchaseOrder $order = null;
 
     public ?string $supplier_id = null;
+
+    public ?string $warehouse_id = null;
 
     public ?string $expected_at = null;
 
@@ -44,6 +47,7 @@ class Form extends Component
 
             $this->order = $order;
             $this->supplier_id = (string) $order->supplier_id;
+            $this->warehouse_id = (string) ($order->warehouse_id ?? Warehouse::default()->id);
             $this->expected_at = $order->expected_at?->toDateString();
             $this->notes = $order->notes;
             $this->items = $order->items->map(fn ($i) => [
@@ -52,7 +56,15 @@ class Form extends Component
                 'quantity' => $i->quantity,
                 'unit_cost' => (string) $i->unit_cost,
             ])->all();
-        } elseif (request()->boolean('sugerida')) {
+        }
+
+        $this->warehouse_id ??= (string) Warehouse::default()->id;
+
+        if ($this->order) {
+            return;
+        }
+
+        if (request()->boolean('sugerida')) {
             $this->fillSuggested();
         } else {
             $this->addItem();
@@ -134,6 +146,7 @@ class Form extends Component
         $this->authorize('compras.gestionar');
         $this->validate([
             'supplier_id' => ['required', 'exists:suppliers,id'],
+            'warehouse_id' => ['required', 'exists:warehouses,id'],
             'expected_at' => ['nullable', 'date'],
             'notes' => ['nullable', 'string', 'max:1000'],
             'items' => ['required', 'array', 'min:1'],
@@ -151,6 +164,7 @@ class Form extends Component
         $ok = $this->attempt(function () use ($service, $place, &$order) {
             $order = $service->saveDraft($this->order, [
                 'supplier_id' => (int) $this->supplier_id,
+                'warehouse_id' => (int) $this->warehouse_id,
                 'expected_at' => $this->expected_at ?: null,
                 'notes' => $this->notes,
             ], $this->items, auth()->user());
@@ -172,6 +186,7 @@ class Form extends Component
     {
         return view('livewire.purchases.form', [
             'suppliers' => Supplier::orderBy('name')->get(['id', 'name', 'lead_time_days']),
+            'warehouses' => Warehouse::active()->orderBy('code')->get(),
         ])->title($this->order ? 'Editar '.$this->order->displayFolio() : 'Nueva orden de compra');
     }
 }

@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Models\Product;
+use App\Models\Warehouse;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /** @extends Factory<Product> */
@@ -25,10 +26,12 @@ class ProductFactory extends Factory
     }
 
     /** Asigna stock directo (solo para pruebas; en la app el stock cambia vía InventoryService). */
-    public function withStock(int $stock): static
+    public function withStock(int $stock, ?Warehouse $warehouse = null): static
     {
-        return $this->afterCreating(function (Product $product) use ($stock) {
-            $product->forceFill(['stock' => $stock])->save();
+        return $this->afterCreating(function (Product $product) use ($stock, $warehouse) {
+            $warehouse ??= Warehouse::default();
+            $product->stocks()->updateOrCreate(['warehouse_id' => $warehouse->id])->forceFill(['stock' => $stock])->save();
+            $product->forceFill(['stock' => $product->stocks()->sum('stock')])->save();
         });
     }
 }

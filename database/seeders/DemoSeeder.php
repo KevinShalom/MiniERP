@@ -6,11 +6,15 @@ use App\Enums\MovementType;
 use App\Models\Category;
 use App\Models\Customer;
 use App\Models\Product;
+use App\Models\ProductStock;
+use App\Models\Sale;
 use App\Models\Supplier;
 use App\Models\User;
+use App\Models\Warehouse;
 use App\Services\InventoryService;
 use App\Services\PurchaseService;
 use App\Services\SaleService;
+use App\Services\TransferService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -89,6 +93,11 @@ class DemoSeeder extends Seeder
     /** @var array<int, Supplier> product_id => proveedor */
     private array $supplierFor = [];
 
+    /** @var array<string, Warehouse> */
+    private array $wh = [];
+
+    private TransferService $transfers;
+
     public function run(): void
     {
         mt_srand(2026);
@@ -96,6 +105,14 @@ class DemoSeeder extends Seeder
         $inventory = app(InventoryService::class);
         $sales = app(SaleService::class);
         $purchases = app(PurchaseService::class);
+        $this->transfers = app(TransferService::class);
+
+        // Tres almacenes: la bodega surte a empresas y reabastece a la sucursal y al mostrador.
+        $this->wh = [
+            'BOD' => Warehouse::create(['code' => 'BOD', 'name' => 'Bodega Central', 'address' => 'Av. Lázaro Cárdenas 2450, Guadalajara', 'is_default' => true]),
+            'SUC' => Warehouse::create(['code' => 'SUC', 'name' => 'Sucursal Zapopan', 'address' => 'Av. Vallarta 5210, Zapopan']),
+            'MOS' => Warehouse::create(['code' => 'MOS', 'name' => 'Mostrador Tlaquepaque', 'address' => 'Calle Independencia 180, Tlaquepaque']),
+        ];
 
         $admin = $this->user('Administrador Demo', 'admin@minierp.test', 'admin');
         $seller = $this->user('Valeria Vendedora', 'vendedor@minierp.test', 'vendedor');
@@ -126,8 +143,20 @@ class DemoSeeder extends Seeder
                 ]);
 
                 $initial = $price > 1000 ? mt_rand(6, 12) : ($price > 150 ? mt_rand(20, 40) : mt_rand(80, 150));
-                $inventory->move($product, MovementType::Entrada, $initial, 'Inventario inicial', $warehouse,
-                    unitCost: (float) $product->cost, at: $start->copy()->subDay()->setTime(9, 0));
+                $split = ['BOD' => (int) ceil($initial * 0.65), 'SUC' => (int) floor($initial * 0.2), 'MOS' => (int) floor($initial * 0.15)];
+                foreach ($split as $code => $qty) {
+                    if ($qty > 0) {
+                        $inventory->move($product, MovementType::Entrada, $qty, 'Inventario inicial', $warehouse,
+                            unitCost: (float) $product->cost, at: $start->copy()->subDay()->setTime(9, 0), warehouse: $this->wh[$code]);
+                    }
+                }
+
+                // Ubicación en bodega y mínimos más bajos en los puntos de venta
+                $aisle = array_search($categoryName, array_keys(self::CATALOG), true) + 1;
+                ProductStock::where('product_id', $product->id)->where('warehouse_id', $this->wh['BOD']->id)
+                    ->update(['location' => 'Pasillo '.$aisle.' · Anaquel '.chr(64 + mt_rand(1, 5))]);
+                ProductStock::where('product_id', $product->id)->whereIn('warehouse_id', [$this->wh['SUC']->id, $this->wh['MOS']->id])
+                    ->update(['min_stock' => max(1, (int) ceil($product->min_stock / 3)), 'location' => 'Exhibidor '.$aisle]);
                 $products->push($product->fresh());
                 $this->supplierFor[$product->id] = $supplier;
             }
@@ -145,6 +174,13 @@ class DemoSeeder extends Seeder
             // Reabasto quincenal: lo que esté por debajo de 3 veces el mínimo se pide a su proveedor
             if (in_array($date->day, [1, 16], true) && $date->lt(today()->subDays(7))) {
                 $this->replenish($date->copy()->setTime(9, 0), $purchases, $warehouse);
+            }
+
+            // Cada lunes la bodega reabastece a la sucursal y al mostrador
+            if ($date->isMonday() && $date->lt(today()->subDays(3))) {
+                foreach (['SUC', 'MOS'] as $code) {
+                    $this->restockStore($this->wh[$code], $date->copy()->setTime(8, 0), $warehouse);
+                }
             }
 
             if (! $date->isSunday() && mt_rand(1, 100) <= 55) {
@@ -186,13 +222,35 @@ class DemoSeeder extends Seeder
             ['product_id' => Product::where('sku', 'SEG-002')->value('id'), 'quantity' => 50],
         ], $warehouse);
 
+        // Traspasos abiertos: uno en camino a la sucursal y un borrador para el mostrador
+        $inTransit = $this->transfers->saveDraft(null, ['from_warehouse_id' => $this->wh['BOD']->id, 'to_warehouse_id' => $this->wh['SUC']->id, 'notes' => 'Unidad 2 · Chofer: Ramiro'], [
+            ['product_id' => Product::where('sku', 'MAT-002')->value('id'), 'quantity' => 20],
+            ['product_id' => Product::where('sku', 'HER-004')->value('id'), 'quantity' => 6],
+            ['product_id' => Product::where('sku', 'TOR-001')->value('id'), 'quantity' => 10],
+        ], $warehouse);
+        $this->transfers->send($inTransit, $warehouse, now()->subHours(20));
+        $inTransit->forceFill(['created_at' => now()->subHours(22)])->saveQuietly();
+
+        $this->transfers->saveDraft(null, ['from_warehouse_id' => $this->wh['BOD']->id, 'to_warehouse_id' => $this->wh['MOS']->id, 'notes' => 'Pedido del encargado del mostrador'], [
+            ['product_id' => Product::where('sku', 'PIN-003')->value('id'), 'quantity' => 8],
+            ['product_id' => Product::where('sku', 'SEG-001')->value('id'), 'quantity' => 10],
+        ], $warehouse);
+
         // Algunos productos en stock bajo para que el dashboard tenga alertas
         foreach (['ELE-001', 'MAT-005', 'PIN-001', 'SEG-003'] as $sku) {
             $product = Product::where('sku', $sku)->first();
-            $target = max(0, $product->min_stock - mt_rand(1, 3));
-            if ($product->stock > $target) {
-                $inventory->adjustTo($product, $target, 'Conteo físico mensual', $warehouse);
+            // Se deja en bajo la bodega (y por lo tanto el total) con un conteo físico
+            $others = $product->stocks()->where('warehouse_id', '!=', $this->wh['BOD']->id)->sum('stock');
+            $target = max(0, $product->min_stock - mt_rand(1, 3) - (int) $others);
+            if ($inventory->stockOf($product, $this->wh['BOD']) > $target) {
+                $inventory->adjustTo($product, $target, 'Conteo físico mensual', $warehouse, $this->wh['BOD']);
             }
+        }
+
+        // Un faltante detectado en la sucursal
+        $taladro = Product::where('sku', 'ELE-002')->first();
+        if ($inventory->stockOf($taladro, $this->wh['SUC']) > 0) {
+            $inventory->adjustTo($taladro, 0, 'Conteo físico: equipo de exhibición dañado', $warehouse, $this->wh['SUC']);
         }
 
         // Las altas del catálogo ocurrieron antes de empezar a operar
@@ -206,30 +264,86 @@ class DemoSeeder extends Seeder
         $isCompany = $customer->tax_regime === '601';
         $items = $this->randomItems($products, mt_rand(1, $isCompany ? 4 : 2), $isCompany ? 8 : 2);
 
-        // Si no alcanza, se hace una orden de compra al proveedor y se recibe antes de la venta
-        $toOrder = collect($items)->map(fn ($item) => Product::find($item['product_id']))
-            ->filter(fn (Product $p) => $p->stock < collect($items)->firstWhere('product_id', $p->id)['quantity'] + $p->min_stock);
+        // Empresas se surten de la bodega; público en general del mostrador o la sucursal; personas físicas de la sucursal
+        $store = $isCompany ? $this->wh['BOD'] : ($customer->rfc === Customer::RFC_PUBLICO_GENERAL ? $this->wh[mt_rand(1, 100) <= 60 ? 'MOS' : 'SUC'] : $this->wh['SUC']);
 
-        foreach ($toOrder->groupBy(fn (Product $p) => $this->supplierFor[$p->id]->id) as $group) {
-            $supplier = $this->supplierFor[$group->first()->id];
-            $orderedAt = $at->copy()->subDays($supplier->lead_time_days + 1)->setTime(9, 0);
-            $order = $purchases->saveDraft(null, ['supplier_id' => $supplier->id], $group->map(fn (Product $p) => [
-                'product_id' => $p->id,
-                'quantity' => max($p->min_stock * 4, 6),
-                'unit_cost' => round((float) $p->cost * (mt_rand(97, 106) / 100), 2),
-            ])->all(), $warehouse);
-            $purchases->place($order, $warehouse, $orderedAt);
-            $purchases->receive($order, $order->items()->pluck('quantity', 'id')->all(), $warehouse, $at->copy()->subDay()->setTime(10, 0));
-            $order->forceFill(['created_at' => $orderedAt, 'updated_at' => $orderedAt])->saveQuietly();
+        // Si la tienda no tiene, primero se intenta traer de la bodega con un traspaso
+        if ($store->code !== 'BOD') {
+            $short = collect($items)->filter(fn ($i) => $this->stockIn($i['product_id'], $store) < $i['quantity']);
+            $this->ensureInBodega($short->all(), $at, $purchases, $warehouse);
+            if ($short->isNotEmpty()) {
+                $transfer = $this->transfers->saveDraft(null, ['from_warehouse_id' => $this->wh['BOD']->id, 'to_warehouse_id' => $store->id, 'notes' => 'Surtido urgente'],
+                    $short->map(fn ($i) => ['product_id' => $i['product_id'], 'quantity' => $i['quantity'] * 3])->values()->all(), $warehouse);
+                $this->transfers->send($transfer, $warehouse, $at->copy()->subDay()->setTime(9, 0));
+                $this->transfers->receive($transfer, $warehouse, $at->copy()->subDay()->setTime(13, 0));
+            }
+        } else {
+            $this->ensureInBodega($items, $at, $purchases, $warehouse);
         }
 
         $sale = $service->saveDraft(null, [
             'customer_id' => $customer->id,
+            'warehouse_id' => $store->id,
             'issued_at' => $at->toDateString(),
         ], $items, $seller);
         $sale = $service->confirm($sale, $seller, $at);
         $sale->forceFill(['created_at' => $at, 'updated_at' => $at])->saveQuietly();
 
+        $this->collect($sale, $customer, $at, $service, $seller);
+    }
+
+    private function stockIn(int $productId, Warehouse $warehouse): int
+    {
+        return (int) ProductStock::where('product_id', $productId)->where('warehouse_id', $warehouse->id)->value('stock');
+    }
+
+    /**
+     * Garantiza que la bodega tenga cada partida más 3x su cantidad (para poder traspasar); si no, compra al proveedor.
+     *
+     * @param  array<int, array<string, mixed>>  $items
+     */
+    private function ensureInBodega(array $items, Carbon $at, PurchaseService $purchases, User $warehouse): void
+    {
+        $toOrder = collect($items)->map(fn ($item) => Product::find($item['product_id']))
+            ->filter(fn (Product $p) => $this->stockIn($p->id, $this->wh['BOD']) < collect($items)->firstWhere('product_id', $p->id)['quantity'] * 4 + $p->min_stock);
+
+        foreach ($toOrder->groupBy(fn (Product $p) => $this->supplierFor[$p->id]->id) as $group) {
+            $supplier = $this->supplierFor[$group->first()->id];
+            $orderedAt = $at->copy()->subDays($supplier->lead_time_days + 1)->setTime(9, 0);
+            $order = $purchases->saveDraft(null, ['supplier_id' => $supplier->id, 'warehouse_id' => $this->wh['BOD']->id], $group->map(fn (Product $p) => [
+                'product_id' => $p->id,
+                'quantity' => max($p->min_stock * 4, collect($items)->firstWhere('product_id', $p->id)['quantity'] * 5, 6),
+                'unit_cost' => round((float) $p->cost * (mt_rand(97, 106) / 100), 2),
+            ])->all(), $warehouse);
+            $purchases->place($order, $warehouse, $orderedAt);
+            $purchases->receive($order, $order->items()->pluck('quantity', 'id')->all(), $warehouse, $at->copy()->subDays(2)->setTime(10, 0));
+            $order->forceFill(['created_at' => $orderedAt, 'updated_at' => $orderedAt])->saveQuietly();
+        }
+    }
+
+    /** Traspaso semanal de la bodega a una tienda con lo que tenga en o bajo su mínimo. */
+    private function restockStore(Warehouse $store, Carbon $at, User $warehouse): void
+    {
+        $lows = ProductStock::query()->low()->with('product')->where('product_stocks.warehouse_id', $store->id)->get();
+        $items = $lows->map(function (ProductStock $s) {
+            $available = $this->stockIn($s->product_id, $this->wh['BOD']) - $s->product->min_stock;
+            $qty = min($s->effectiveMin() * 3 - $s->stock, $available);
+
+            return ['product_id' => $s->product_id, 'quantity' => $qty];
+        })->filter(fn ($i) => $i['quantity'] > 0)->values()->all();
+
+        if ($items === []) {
+            return;
+        }
+
+        $transfer = $this->transfers->saveDraft(null, ['from_warehouse_id' => $this->wh['BOD']->id, 'to_warehouse_id' => $store->id, 'notes' => 'Reabasto semanal'], $items, $warehouse);
+        $this->transfers->send($transfer, $warehouse, $at);
+        $this->transfers->receive($transfer, $warehouse, $at->copy()->addHours(5));
+        $transfer->forceFill(['created_at' => $at, 'updated_at' => $at])->saveQuietly();
+    }
+
+    private function collect(Sale $sale, Customer $customer, Carbon $at, SaleService $service, User $seller): void
+    {
         // Cobranza: contado se paga al momento; crédito depende de qué tan vieja es la venta
         $total = (float) $sale->total;
         if ($customer->credit_days === 0) {
@@ -251,7 +365,7 @@ class DemoSeeder extends Seeder
 
         foreach ($needed->groupBy(fn (Product $p) => $this->supplierFor[$p->id]->id) as $group) {
             $supplier = $this->supplierFor[$group->first()->id];
-            $order = $purchases->saveDraft(null, ['supplier_id' => $supplier->id, 'notes' => 'Reabasto quincenal'], $group->map(fn (Product $p) => [
+            $order = $purchases->saveDraft(null, ['supplier_id' => $supplier->id, 'warehouse_id' => $this->wh['BOD']->id, 'notes' => 'Reabasto quincenal'], $group->map(fn (Product $p) => [
                 'product_id' => $p->id,
                 'quantity' => $p->min_stock * 5 - $p->stock,
                 'unit_cost' => round((float) $p->cost * (mt_rand(97, 105) / 100), 2),

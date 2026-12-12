@@ -18,6 +18,7 @@ class Index extends Component
 
     public const MODULES = [
         'ventas' => 'Ventas', 'cobranza' => 'Cobranza', 'compras' => 'Compras',
+        'traspasos' => 'Traspasos', 'almacenes' => 'Almacenes',
         'productos' => 'Productos', 'clientes' => 'Clientes', 'proveedores' => 'Proveedores',
     ];
 
@@ -25,6 +26,7 @@ class Index extends Component
         'created' => ['Creó', 'green'], 'updated' => ['Editó', 'blue'], 'deleted' => ['Eliminó', 'red'],
         'confirmada' => ['Confirmó', 'blue'], 'cancelada' => ['Canceló', 'red'], 'pago' => ['Cobró', 'green'],
         'ordenada' => ['Ordenó', 'blue'], 'recibida' => ['Recibió', 'green'], 'enviada' => ['Envió', 'zinc'],
+        'enviado' => ['Envió', 'amber'], 'recibido' => ['Recibió', 'green'], 'cancelado' => ['Canceló', 'red'],
     ];
 
     #[Url(except: '')]

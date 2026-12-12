@@ -5,7 +5,9 @@ namespace App\Livewire\Sales;
 use App\Livewire\Concerns\HasFlashMessages;
 use App\Models\Customer;
 use App\Models\Product;
+use App\Models\ProductStock;
 use App\Models\Sale;
+use App\Models\Warehouse;
 use App\Services\SaleService;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
@@ -26,6 +28,8 @@ class Form extends Component
     public ?Sale $sale = null;
 
     public ?string $customer_id = null;
+
+    public ?string $warehouse_id = null;
 
     public string $issued_at = '';
 
@@ -51,6 +55,7 @@ class Form extends Component
 
             $this->sale = $sale;
             $this->customer_id = (string) $sale->customer_id;
+            $this->warehouse_id = (string) ($sale->warehouse_id ?? Warehouse::default()->id);
             $this->issued_at = $sale->issued_at->toDateString();
             $this->payment_method = $sale->payment_method;
             $this->payment_form = $sale->payment_form;
@@ -63,6 +68,7 @@ class Form extends Component
             ])->all();
         } else {
             $this->issued_at = now()->toDateString();
+            $this->warehouse_id = (string) Warehouse::default()->id;
             $this->addItem();
         }
     }
@@ -115,7 +121,7 @@ class Form extends Component
     #[Computed]
     public function products()
     {
-        return Product::active()->orderBy('name')->get(['id', 'sku', 'name', 'price', 'tax_rate', 'stock']);
+        return Product::active()->with('stocks')->orderBy('name')->get(['id', 'sku', 'name', 'price', 'tax_rate', 'stock']);
     }
 
     #[Computed]
@@ -129,10 +135,12 @@ class Form extends Component
             $product = $this->products->firstWhere('id', (int) $item['product_id']);
             $line = round((int) $item['quantity'] * (float) $item['unit_price'], 2);
             $lineTax = $product ? round($line * (float) $product->tax_rate, 2) : 0;
+            $ws = $product?->stocks->firstWhere('warehouse_id', (int) $this->warehouse_id);
+            $available = $ws instanceof ProductStock ? $ws->stock : 0;
             $lines[$i] = [
                 'subtotal' => $line,
-                'stock' => $product?->stock,
-                'short' => $product && (int) $item['quantity'] > $product->stock,
+                'stock' => $available,
+                'short' => $product && (int) $item['quantity'] > $available,
             ];
             $subtotal += $line;
             $tax += $lineTax;
@@ -148,6 +156,7 @@ class Form extends Component
 
         $this->validate([
             'customer_id' => ['required', 'exists:customers,id'],
+            'warehouse_id' => ['required', 'exists:warehouses,id'],
             'issued_at' => ['required', 'date'],
             'payment_method' => ['required', Rule::in(array_keys(config('sat.metodos_pago')))],
             'payment_form' => ['required', Rule::in(array_keys(config('sat.formas_pago')))],
@@ -170,6 +179,7 @@ class Form extends Component
         $ok = $this->attempt(function () use ($service, $confirm, &$sale) {
             $sale = $service->saveDraft($this->sale, [
                 'customer_id' => (int) $this->customer_id,
+                'warehouse_id' => (int) $this->warehouse_id,
                 'issued_at' => $this->issued_at,
                 'payment_method' => $this->payment_method,
                 'payment_form' => $this->payment_form,
@@ -193,6 +203,7 @@ class Form extends Component
     {
         return view('livewire.sales.form', [
             'customers' => Customer::orderBy('name')->get(['id', 'name', 'rfc', 'credit_days']),
+            'warehouses' => Warehouse::active()->orderBy('code')->get(),
         ])->title($this->sale ? 'Editar '.$this->sale->displayFolio() : 'Nueva venta');
     }
 }

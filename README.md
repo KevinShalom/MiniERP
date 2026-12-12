@@ -4,13 +4,13 @@
 
 # MiniERP
 
-**ERP ligero para PyMEs mexicanas: inventario con kardex, compras, ventas, cobranza, reportes y CFDI 4.0.**
+**ERP ligero para PyMEs mexicanas: inventario multialmacén con kardex, compras, ventas, cobranza, reportes y CFDI 4.0.**
 
 ![Laravel](https://img.shields.io/badge/Laravel-12-FF2D20?logo=laravel&logoColor=white)
 ![Livewire](https://img.shields.io/badge/Livewire-4-FB70A9?logo=livewire&logoColor=white)
 ![PHP](https://img.shields.io/badge/PHP-8.2%2B-777BB4?logo=php&logoColor=white)
 ![Tailwind](https://img.shields.io/badge/Tailwind-4-06B6D4?logo=tailwindcss&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-92%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-105%20passing-brightgreen)
 ![Larastan](https://img.shields.io/badge/Larastan-nivel%205-blueviolet)
 
 [Funcionalidades](#-funcionalidades) · [Capturas](#-recorrido-por-la-app) · [Arquitectura](#-arquitectura) · [Instalación](#-instalación-local) · [API](#-api-rest) · [Pruebas](#-pruebas)
@@ -27,7 +27,8 @@
 
 | | Módulo | Qué hace |
 |---|---|---|
-| 📦 | **Inventario** | Catálogo con claves SAT, entradas, salidas y ajustes por conteo físico. Cada cambio queda en el **kardex** con el saldo resultante y recalcula el **costo promedio ponderado**. Alertas de stock mínimo. |
+| 📦 | **Inventario** | Catálogo con claves SAT, entradas, salidas y ajustes por conteo físico. Cada cambio queda en el **kardex** con el saldo del almacén y el total, y recalcula el **costo promedio ponderado**. |
+| 🏬 | **Multialmacén** | Bodegas, sucursales y mostradores con **existencias, mínimo y ubicación por almacén**. **Traspasos** borrador → en tránsito → recibido (con cancelación que regresa la mercancía). Ventas surten desde un almacén y compras se reciben en otro. Alertas de stock bajo por almacén. |
 | 🚚 | **Compras** | Proveedores y órdenes de compra: borrador → enviada (folio OC) → **recepción parcial o total**. Cada recepción entra al kardex y recalcula el costo. Botón para generar la OC con todos los productos en stock bajo. |
 | 🛒 | **Ventas** | Cotización en borrador → venta confirmada con **folio**. El stock se descuenta en una sola transacción: si un producto no alcanza, no se descuenta nada. Cancelar regresa el inventario. Buscador de productos con autocompletado, PDF de cotización y envío por correo. |
 | 💰 | **Cobranza** | Pagos parciales o totales, saldo por cliente y **antigüedad de saldos** (por vencer, 1–30, 31–60, +60 días). Los días de crédito del cliente definen vencimiento y método PUE/PPD. |
@@ -73,6 +74,19 @@ Pensado para que cualquiera pruebe la demo sin escribir contraseñas. Un banner 
 <tr>
 <td><img src="docs/screenshots/21-recepcion.png" alt="Recepción de mercancía"><br><sub><b>Recepción parcial</b>: capturas lo que llegó y lo demás queda pendiente.</sub></td>
 <td><img src="docs/screenshots/20-compra-detalle.png" alt="Detalle de orden de compra"><br><sub><b>Detalle</b> con lo pedido vs. recibido y cada entrada al kardex.</sub></td>
+</tr>
+</table>
+
+### Multialmacén
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/27-almacenes.png" alt="Almacenes"><br><sub><b>Almacenes</b> con valor, piezas, alertas de stock bajo y traspasos en camino.</sub></td>
+<td width="50%"><img src="docs/screenshots/28-traspaso.png" alt="Traspaso en tránsito"><br><sub><b>Traspaso</b> con línea de tiempo: sale del origen, viaja y entra al destino.</sub></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/29-kardex-almacenes.png" alt="Existencias por almacén"><br><sub><b>Existencias por almacén</b> con mínimo, ubicación y lo que viene en camino; kardex con saldo por almacén y total.</sub></td>
+<td><img src="docs/screenshots/30-traspasos.png" alt="Lista de traspasos"><br><sub><b>Traspasos</b> filtrables por estado y almacén.</sub></td>
 </tr>
 </table>
 
@@ -189,7 +203,8 @@ Por cada abono a una venta PPD se genera el **complemento de pago (REP 2.0)**:
 ```
 app/
 ├── Services/                 ← Reglas de negocio (la UI y la API sólo las llaman)
-│   ├── InventoryService          Único punto donde cambia el stock (transacción + lockForUpdate)
+│   ├── InventoryService          Único punto donde cambia el stock, por almacén (transacción + lockForUpdate)
+│   ├── TransferService           Traspasos borrador → en tránsito → recibido / cancelado
 │   ├── SaleService               Borrador → confirmada → pagos / cancelación
 │   ├── PurchaseService           OC borrador → enviada → recepción parcial / total
 │   ├── CfdiXmlBuilder            Venta → XML CFDI 4.0
@@ -206,7 +221,8 @@ app/
 
 **Decisiones técnicas**
 
-- **El stock nunca se edita directo.** Todo pasa por `InventoryService::move()`, que bloquea la fila del producto (`lockForUpdate`), valida que no quede negativo y escribe el movimiento. Así el kardex siempre cuadra con el stock, aunque dos ventas lleguen al mismo tiempo.
+- **El stock nunca se edita directo.** Todo pasa por `InventoryService::move()`, que bloquea la fila del producto y la de su existencia en el almacén (`lockForUpdate`, siempre en el mismo orden para evitar bloqueos cruzados), valida que ese almacén no quede negativo y escribe el movimiento. Así el kardex siempre cuadra y el total del producto es siempre la suma de sus almacenes.
+- **Multialmacén sin duplicar lógica.** Ventas, compras, ajustes y traspasos llaman al mismo `move()` indicando el almacén. Un traspaso son dos movimientos (salida del origen al enviar, entrada al destino al recibir); mientras viaja, la mercancía no cuenta en ningún almacén. El costo promedio es por producto, igual en todos los almacenes.
 - **Transacciones en la confirmación.** Una venta con 3 productos descuenta los 3 o ninguno.
 - **Lógica fuera de la vista.** Livewire y la API usan los mismos servicios, por eso las reglas se prueban una sola vez.
 - **Costo congelado al vender.** Cada partida guarda el costo promedio vigente al confirmar, así el margen histórico no cambia cuando entran compras nuevas.
@@ -219,6 +235,11 @@ app/
 ```mermaid
 erDiagram
     categories ||--o{ products : agrupa
+    warehouses ||--o{ product_stocks : guarda
+    products ||--o{ product_stocks : existencias
+    warehouses ||--o{ transfers : "origen / destino"
+    transfers ||--|{ transfer_items : contiene
+    transfers ||--o{ stock_movements : genera
     suppliers ||--o{ purchase_orders : surte
     purchase_orders ||--|{ purchase_order_items : contiene
     products ||--o{ purchase_order_items : ""
@@ -242,9 +263,10 @@ erDiagram
         int min_stock
     }
     stock_movements {
-        string type "entrada|salida|ajuste|venta|compra|cancelacion"
+        string type "entrada|salida|ajuste|venta|compra|traspaso|cancelacion"
+        int stock_after "saldo del almacén"
+        int total_after "saldo total"
         int quantity "con signo"
-        int stock_after
         decimal unit_cost
     }
     customers {
@@ -333,10 +355,11 @@ curl -X POST http://127.0.0.1:8000/api/sales \
 php artisan test
 ```
 
-**92 pruebas** cubren:
+**105 pruebas** cubren:
 
 - Kardex, costo promedio ponderado y ajustes por conteo
 - Flujo de ventas: totales con IVA, confirmación, **rollback por stock insuficiente**, cancelación y pagos que exceden el saldo
+- Multialmacén: existencias por almacén, total = suma, traspasos (envío, recepción, cancelación, rollback por falta de stock), mínimos por almacén, ventas y compras ligadas a un almacén
 - Compras: recepción parcial y total, costo promedio, no recibir de más, no cancelar con mercancía recibida, OC sugerida
 - XML CFDI 4.0 y **complemento de pago** (parcialidad, saldos e IVA proporcional), **validados contra el XSD del SAT** y con verificación del sello
 - Seguridad: permisos en acciones de Livewire, cabeceras HTTP, límite de peticiones a la API y cuentas demo protegidas
@@ -360,7 +383,8 @@ Permisos validados en rutas y en cada acción de Livewire, consultas parametriza
 - [x] Sello digital con CSD y validación contra el XSD del SAT
 - [ ] Timbrado real con un PAC en modo sandbox
 - [ ] Devoluciones y notas de crédito (CFDI tipo E)
-- [ ] Multi-almacén y traspasos
+- [x] Multialmacén con traspasos y ubicaciones
+- [ ] Lotes, caducidades y escaneo de códigos de barras (WMS)
 
 ---
 

@@ -13,7 +13,7 @@ Es un proyecto de portafolio: aplica las prácticas estándar de Laravel y OWASP
 | XSS | Blade escapa toda la salida (`{{ }}`); no se usa `{!! !!}` con datos de usuario. |
 | CSRF | Token CSRF de Laravel en formularios y en las peticiones de Livewire. |
 | Asignación masiva | Los modelos declaran `$fillable`; campos sensibles como `stock`, `folio`, `status` o `paid_total` solo los cambian los servicios. |
-| Integridad de datos | El stock, las ventas, compras y pagos cambian solo dentro de transacciones con bloqueo de fila (`lockForUpdate`), así no hay sobreventa ni pagos duplicados por peticiones simultáneas. |
+| Integridad de datos | El stock (por almacén y total), las ventas, compras, traspasos y pagos cambian solo dentro de transacciones con bloqueo de fila (`lockForUpdate`), así no hay sobreventa ni pagos duplicados por peticiones simultáneas. |
 | Manipulación de componentes | Livewire firma el estado de cada componente (checksum); los modelos enlazados no se pueden cambiar desde el navegador. |
 | Fuerza bruta | Límite de intentos en el login (5 por minuto) y en la API (60 peticiones por minuto por usuario o IP). |
 | API | Tokens de Sanctum con expiración (30 días por defecto, `SANCTUM_EXPIRATION`) y permisos por endpoint. |
@@ -23,7 +23,7 @@ Es un proyecto de portafolio: aplica las prácticas estándar de Laravel y OWASP
 | Demo pública | Las cuentas demo no se pueden editar, borrar ni cambiar de rol, y los datos se restauran cada noche. |
 | Trazabilidad | Bitácora de auditoría (spatie/activitylog): quién creó, cambió, vendió, cobró o recibió qué y cuándo. |
 | Dependencias | `composer audit` y `npm audit` sin vulnerabilidades conocidas al momento de publicar. |
-| Calidad del código | 92 pruebas automatizadas, Larastan nivel 5 y Laravel Pint en GitHub Actions. |
+| Calidad del código | 105 pruebas automatizadas, Larastan nivel 5 y Laravel Pint en GitHub Actions. |
 
 ## Lo que queda fuera de alcance
 

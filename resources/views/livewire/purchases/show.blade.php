@@ -110,6 +110,7 @@
                 <dl class="space-y-1 text-zinc-600 dark:text-zinc-400">
                     <div>Ordenada: {{ $order->ordered_at?->format('d/m/Y') ?? '—' }}</div>
                     <div>Esperada: {{ $order->expected_at?->format('d/m/Y') ?? '—' }}</div>
+                    <div>Se recibe en: {{ $order->warehouse?->label() ?? '—' }}</div>
                     @if ($order->received_at)<div>Recibida completa: {{ $order->received_at->format('d/m/Y H:i') }}</div>@endif
                     <div>Creó: {{ $order->user?->name ?? '—' }}</div>
                     <div class="pt-2">

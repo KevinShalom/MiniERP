@@ -3,8 +3,10 @@
 namespace App\Livewire;
 
 use App\Models\Product;
+use App\Models\ProductStock;
 use App\Models\Sale;
 use App\Models\SaleItem;
+use App\Reports\ReportQueries;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Layout;
@@ -55,12 +57,14 @@ class Dashboard extends Component
             'receivableTotal' => $receivables->sum(fn (Sale $s) => $s->balance()),
             'overdueTotal' => $receivables->filter(fn (Sale $s) => $s->due_date->isPast())->sum(fn (Sale $s) => $s->balance()),
             'inventoryValue' => (float) Product::active()->sum(DB::raw('stock * cost')),
-            'lowStockCount' => Product::active()->lowStock()->count(),
-            'lowStock' => Product::active()->lowStock()->orderBy('stock')->limit(6)->get(),
+            // Alertas por almacén: un producto puede sobrar en la bodega y faltar en la sucursal.
+            'lowStockCount' => ProductStock::query()->low()->count(),
+            'lowStock' => ProductStock::query()->low()->with(['product', 'warehouse'])->orderBy('product_stocks.stock')->limit(6)->get(),
             'chart' => $chart,
             'chartMax' => max($chart->max('total'), 1),
             'topProducts' => $topProducts,
             'recentSales' => Sale::with('customer')->latest('id')->limit(5)->get(),
+            'byWarehouse' => ReportQueries::forRange(null, null)->valuationByWarehouse(),
         ]);
     }
 

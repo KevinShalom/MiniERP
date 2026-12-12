@@ -15,8 +15,9 @@
         <x-stat-card label="Cuentas por cobrar" :value="Money::format($receivableTotal)" icon="banknotes" tone="red"
             :hint="'Vencido: '.Money::format($overdueTotal)" />
         @endcan
-        <x-stat-card label="Valor del inventario (costo)" :value="Money::format($inventoryValue)" icon="cube" tone="blue" hint="Stock × costo promedio" />
-        <x-stat-card label="Productos con stock bajo" :value="$lowStockCount" icon="exclamation-triangle" tone="amber" hint="En o por debajo del mínimo" />
+        <x-stat-card label="Valor del inventario (costo)" :value="Money::format($inventoryValue)" icon="cube" tone="blue"
+            :hint="$byWarehouse->map(fn ($w) => $w['code'].' '.Money::format($w['value']))->join(' · ')" />
+        <x-stat-card label="Alertas de stock bajo" :value="$lowStockCount" icon="exclamation-triangle" tone="amber" hint="Producto + almacén en o bajo su mínimo" />
     </div>
 
     <div class="mt-6 grid gap-4 lg:grid-cols-3">
@@ -41,22 +42,22 @@
             <div class="flex items-center justify-between">
                 <flux:heading>Stock bajo</flux:heading>
                 <div class="flex items-center gap-3">
-                    @can('compras.gestionar')
+                    @can('inventario.gestionar')
                         @if ($lowStockCount)
-                            <flux:button size="xs" icon="truck" :href="route('purchases.create', ['sugerida' => 1])" wire:navigate>Pedir</flux:button>
+                            <flux:button size="xs" icon="arrows-right-left" :href="route('transfers.create')" wire:navigate>Traspasar</flux:button>
                         @endif
                     @endcan
                     <flux:link :href="route('products.index', ['lowStock' => 1])" wire:navigate class="text-sm">Ver todos</flux:link>
                 </div>
             </div>
             <ul class="mt-4 divide-y divide-zinc-100 dark:divide-zinc-800">
-                @forelse ($lowStock as $product)
+                @forelse ($lowStock as $st)
                     <li class="flex items-center justify-between py-2 text-sm">
                         <div class="min-w-0">
-                            <div class="truncate font-medium">{{ $product->name }}</div>
-                            <div class="text-xs text-zinc-500">{{ $product->sku }} · mín. {{ $product->min_stock }}</div>
+                            <div class="truncate font-medium">{{ $st->product->name }}</div>
+                            <div class="text-xs text-zinc-500">{{ $st->product->sku }} · <span class="font-medium">{{ $st->warehouse->code }}</span> · mín. {{ $st->effectiveMin() }}</div>
                         </div>
-                        <flux:badge size="sm" :color="$product->stock == 0 ? 'red' : 'amber'">{{ $product->stock }}</flux:badge>
+                        <flux:badge size="sm" :color="$st->stock == 0 ? 'red' : 'amber'">{{ $st->stock }}</flux:badge>
                     </li>
                 @empty
                     <li class="py-6 text-center text-sm text-zinc-500">Todo el inventario está en niveles sanos.</li>

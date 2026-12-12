@@ -18,7 +18,7 @@
                     <h2 class="text-3xl font-semibold leading-tight">Inventario, ventas y cobranza para PyMEs mexicanas.</h2>
                     <ul class="mt-8 space-y-4 text-sm text-zinc-300">
                         @foreach ([
-                            ['cube', 'Kardex por producto y costo promedio ponderado'],
+                            ['building-office-2', 'Multialmacén con traspasos y kardex por almacén'],
                             ['truck', 'Órdenes de compra con recepción parcial'],
                             ['shopping-cart', 'Cotización → venta con folio y descuento de stock transaccional'],
                             ['banknotes', 'Pagos parciales y antigüedad de saldos'],
