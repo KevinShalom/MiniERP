@@ -19,6 +19,7 @@ FROM php:8.3-apache
 RUN apt-get update && apt-get install -y --no-install-recommends libicu-dev libzip-dev libpng-dev unzip \
     && docker-php-ext-install pdo_mysql intl zip gd bcmath opcache \
     && a2enmod rewrite \
+    && echo 'ServerName localhost' >> /etc/apache2/apache2.conf \
     && sed -ri 's!/var/www/html!/var/www/html/public!g' /etc/apache2/sites-available/*.conf \
     && sed -ri 's!AllowOverride None!AllowOverride All!g' /etc/apache2/apache2.conf \
     && rm -rf /var/lib/apt/lists/*

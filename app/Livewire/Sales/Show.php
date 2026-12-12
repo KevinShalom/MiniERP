@@ -3,9 +3,12 @@
 namespace App\Livewire\Sales;
 
 use App\Livewire\Concerns\HasFlashMessages;
+use App\Mail\SaleDocumentMail;
 use App\Models\Sale;
+use App\Services\AuditLog;
 use App\Services\SaleService;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
@@ -43,6 +46,23 @@ class Show extends Component
     {
         $this->attempt(fn () => $service->cancel($this->sale, auth()->user()), 'Venta cancelada.');
         $this->sale->refresh();
+    }
+
+    public function sendByEmail(): void
+    {
+        $email = $this->sale->customer->email;
+
+        if (! $email) {
+            $this->failure('El cliente no tiene correo registrado. Agrégalo en Clientes.');
+
+            return;
+        }
+
+        $mail = new SaleDocumentMail($this->sale);
+        Mail::to($email)->send($mail);
+        AuditLog::record($this->sale, 'enviada', $mail->documentName()." enviada a {$email}");
+
+        $this->success($mail->documentName()." enviada a {$email}.".(config('mail.default') === 'log' ? ' (En local el correo se guarda en storage/logs/laravel.log)' : ''));
     }
 
     public function openPayment(): void

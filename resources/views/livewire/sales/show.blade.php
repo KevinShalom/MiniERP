@@ -18,6 +18,7 @@
     <div class="mb-6 flex flex-wrap gap-2">
         @if ($sale->isDraft())
             <flux:button icon="pencil-square" :href="route('sales.edit', $sale)" wire:navigate>Editar</flux:button>
+            <flux:button icon="document-arrow-down" :href="route('sales.pdf', $sale)" target="_blank">Cotización PDF</flux:button>
             <flux:button variant="primary" icon="check" wire:click="confirm" wire:confirm="Se descontará el inventario y se asignará folio. ¿Confirmar venta?">Confirmar venta</flux:button>
         @endif
 
@@ -27,6 +28,11 @@
             @endif
             <flux:button icon="document-arrow-down" :href="route('sales.pdf', $sale)" target="_blank">PDF</flux:button>
             <flux:button icon="code-bracket" :href="route('sales.xml', $sale)">XML CFDI 4.0</flux:button>
+        @endif
+
+        @if ($sale->status !== SaleStatus::Cancelada)
+            <flux:button icon="envelope" wire:click="sendByEmail" :disabled="! $sale->customer->email"
+                :title="$sale->customer->email ? 'Enviar a '.$sale->customer->email : 'El cliente no tiene correo'">Enviar por correo</flux:button>
         @endif
 
         @if ($sale->status !== SaleStatus::Cancelada && (float) $sale->paid_total == 0)
@@ -81,8 +87,10 @@
                             <flux:table.column>Fecha</flux:table.column>
                             <flux:table.column>Forma</flux:table.column>
                             <flux:table.column>Referencia</flux:table.column>
-                            <flux:table.column>Registró</flux:table.column>
                             <flux:table.column align="end">Monto</flux:table.column>
+                            @if ($sale->payment_method === 'PPD')
+                                <flux:table.column align="end">Complemento</flux:table.column>
+                            @endif
                         </flux:table.columns>
                         <flux:table.rows>
                             @forelse ($sale->payments as $payment)
@@ -90,8 +98,12 @@
                                     <flux:table.cell>{{ $payment->paid_at->format('d/m/Y') }}</flux:table.cell>
                                     <flux:table.cell>{{ config('sat.formas_pago.'.$payment->payment_form) }}</flux:table.cell>
                                     <flux:table.cell>{{ $payment->reference ?? '—' }}</flux:table.cell>
-                                    <flux:table.cell>{{ $payment->user?->name ?? 'Sistema' }}</flux:table.cell>
                                     <flux:table.cell align="end" class="tabular-nums">{{ Money::format($payment->amount) }}</flux:table.cell>
+                                    @if ($sale->payment_method === 'PPD')
+                                        <flux:table.cell align="end">
+                                            <flux:button size="xs" icon="code-bracket" :href="route('sales.rep', [$sale, $payment])" title="Complemento de pago 2.0">XML</flux:button>
+                                        </flux:table.cell>
+                                    @endif
                                 </flux:table.row>
                             @empty
                                 <flux:table.row>

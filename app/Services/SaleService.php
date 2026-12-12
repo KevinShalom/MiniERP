@@ -12,6 +12,7 @@ use App\Models\Sale;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Flujo de una venta: borrador -> confirmada (descuenta stock y asigna folio)
@@ -24,7 +25,7 @@ class SaleService
 
     /**
      * @param  array{customer_id:int, issued_at?:string, payment_method?:string, payment_form?:string, notes?:string|null}  $data
-     * @param  array<int, array{product_id:int, quantity:int, unit_price?:float|string|null}>  $items
+     * @param  array<int, array<string, mixed>>  $items
      */
     public function saveDraft(?Sale $sale, array $data, array $items, ?User $user = null): Sale
     {
@@ -99,6 +100,9 @@ class SaleService
             }
 
             foreach ($sale->items as $item) {
+                // Se guarda el costo vigente para calcular el margen real de la venta.
+                $item->update(['unit_cost' => $item->product->cost]);
+
                 $this->inventory->move(
                     $item->product,
                     MovementType::Venta,
@@ -111,9 +115,12 @@ class SaleService
             }
 
             $sale->folio = config('minierp.folio_prefix').str_pad((string) $sale->id, 6, '0', STR_PAD_LEFT);
+            $sale->uuid = (string) Str::uuid();
             $sale->status = SaleStatus::Confirmada;
             $sale->confirmed_at = $at ?? now();
             $sale->save();
+
+            AuditLog::record($sale, 'confirmada', "Venta {$sale->folio} confirmada por \$".number_format((float) $sale->total, 2), $user, at: $at);
 
             return $sale;
         });
@@ -149,6 +156,8 @@ class SaleService
             $sale->cancelled_at = now();
             $sale->save();
 
+            AuditLog::record($sale, 'cancelada', 'Venta '.$sale->displayFolio().' cancelada', $user);
+
             return $sale;
         });
     }
@@ -181,6 +190,8 @@ class SaleService
 
             $sale->paid_total = round((float) $sale->paid_total + $amount, 2);
             $sale->save();
+
+            AuditLog::record($sale, 'pago', 'Pago de $'.number_format($amount, 2)." en {$sale->folio}", $user, ['payment_id' => $payment->id], $paidAt?->copy()->setTime(12, 0));
 
             return $payment;
         });

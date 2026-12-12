@@ -28,6 +28,9 @@ class Movements extends Component
 
     public bool $showForm = false;
 
+    /** Cambia para reiniciar el buscador de productos al abrir el formulario. */
+    public int $pickerKey = 0;
+
     // Formulario
     public ?string $productId = null;
 
@@ -59,6 +62,7 @@ class Movements extends Component
     {
         $this->resetValidation();
         $this->reset(['productId', 'movementType', 'quantity', 'unitCost', 'notes']);
+        $this->pickerKey++;
         $this->showForm = true;
     }
 
@@ -79,6 +83,7 @@ class Movements extends Component
             'entrada' => $inventory->entry($product, $this->quantity, $this->unitCost !== null && $this->unitCost !== '' ? (float) $this->unitCost : null, $this->notes, $user),
             'salida' => $inventory->exit($product, $this->quantity, $this->notes, $user),
             'ajuste' => $inventory->adjustTo($product, $this->quantity, $this->notes, $user),
+            default => abort(422),
         }, "Movimiento registrado. Nuevo stock de {$product->sku}: ");
 
         if ($ok) {
@@ -98,7 +103,6 @@ class Movements extends Component
 
         return view('livewire.inventory.movements', [
             'movements' => $movements,
-            'products' => Product::active()->orderBy('name')->get(['id', 'sku', 'name', 'stock']),
             'selected' => $this->productId ? Product::find($this->productId) : null,
         ]);
     }

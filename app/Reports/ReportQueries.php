@@ -1,0 +1,135 @@
+<?php
+
+namespace App\Reports;
+
+use App\Enums\PurchaseStatus;
+use App\Models\Product;
+use App\Models\PurchaseOrder;
+use App\Models\Sale;
+use App\Models\SaleItem;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Consultas de reportes. Las usan tanto la pantalla como la exportación a Excel,
+ * así lo que ves es exactamente lo que descargas.
+ */
+class ReportQueries
+{
+    public function __construct(public Carbon $from, public Carbon $to) {}
+
+    public static function forRange(?string $from, ?string $to): self
+    {
+        return new self(
+            Carbon::parse($from ?: now()->subMonths(5)->startOfMonth())->startOfDay(),
+            Carbon::parse($to ?: now())->endOfDay(),
+        );
+    }
+
+    private function confirmedSales()
+    {
+        return Sale::confirmed()->whereBetween('issued_at', [$this->from, $this->to]);
+    }
+
+    /** Ventas agrupadas por mes, con costo y margen. */
+    public function salesByMonth(): Collection
+    {
+        $sales = $this->confirmedSales()->with('items:id,sale_id,quantity,unit_cost')->get(['id', 'issued_at', 'subtotal', 'tax', 'total']);
+
+        return $sales->groupBy(fn (Sale $s) => $s->issued_at->format('Y-m'))
+            ->sortKeys()
+            ->map(function ($group, $month) {
+                $subtotal = (float) $group->sum('subtotal');
+                $cost = (float) $group->sum(fn ($s) => $s->items->sum(fn ($i) => $i->quantity * (float) $i->unit_cost));
+
+                return [
+                    'month' => $month,
+                    'label' => ucfirst(Carbon::createFromFormat('Y-m', $month)->translatedFormat('F Y')),
+                    'count' => $group->count(),
+                    'subtotal' => $subtotal,
+                    'tax' => (float) $group->sum('tax'),
+                    'total' => (float) $group->sum('total'),
+                    'cost' => $cost,
+                    'margin' => $subtotal - $cost,
+                    'margin_pct' => $subtotal > 0 ? ($subtotal - $cost) / $subtotal * 100 : 0,
+                    'avg_ticket' => $group->count() ? (float) $group->sum('total') / $group->count() : 0,
+                ];
+            })->values();
+    }
+
+    public function salesByCustomer(): Collection
+    {
+        return $this->confirmedSales()
+            ->join('customers', 'customers.id', '=', 'sales.customer_id')
+            ->groupBy('customers.id', 'customers.name', 'customers.rfc')
+            ->select('customers.name', 'customers.rfc',
+                DB::raw('COUNT(sales.id) as count'),
+                DB::raw('SUM(sales.total) as total'),
+                DB::raw('SUM(sales.paid_total) as paid'),
+                DB::raw('SUM(sales.total - sales.paid_total) as balance'))
+            ->orderByDesc('total')
+            ->toBase()
+            ->get()
+            ->map(fn ($r) => [
+                'name' => $r->name, 'rfc' => $r->rfc, 'count' => (int) $r->count,
+                'total' => (float) $r->total, 'paid' => (float) $r->paid, 'balance' => (float) $r->balance,
+            ]);
+    }
+
+    public function salesByProduct(): Collection
+    {
+        return SaleItem::query()
+            ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
+            ->join('products', 'products.id', '=', 'sale_items.product_id')
+            ->leftJoin('categories', 'categories.id', '=', 'products.category_id')
+            ->where('sales.status', 'confirmada')
+            ->whereBetween('sales.issued_at', [$this->from, $this->to])
+            ->groupBy('products.id', 'products.sku', 'products.name', 'categories.name')
+            ->select('products.sku', 'products.name', 'categories.name as category',
+                DB::raw('SUM(sale_items.quantity) as qty'),
+                DB::raw('SUM(sale_items.subtotal) as revenue'),
+                DB::raw('SUM(sale_items.quantity * sale_items.unit_cost) as cost'))
+            ->orderByDesc('revenue')
+            ->toBase()
+            ->get()
+            ->map(fn ($r) => [
+                'sku' => $r->sku, 'name' => $r->name, 'category' => $r->category ?? 'Sin categoría',
+                'qty' => (int) $r->qty, 'revenue' => (float) $r->revenue, 'cost' => (float) $r->cost,
+                'margin' => (float) $r->revenue - (float) $r->cost,
+                'margin_pct' => (float) $r->revenue > 0 ? ((float) $r->revenue - (float) $r->cost) / (float) $r->revenue * 100 : 0,
+            ]);
+    }
+
+    /** Inventario valorizado a la fecha (no depende del rango). */
+    public function inventoryValuation(): Collection
+    {
+        return Product::query()->active()->with('category')->orderBy('sku')->get()
+            ->map(fn (Product $p) => [
+                'sku' => $p->sku, 'name' => $p->name, 'category' => $p->category ? $p->category->name : 'Sin categoría',
+                'stock' => $p->stock, 'min_stock' => $p->min_stock,
+                'cost' => (float) $p->cost, 'value' => $p->stock * (float) $p->cost,
+                'price' => (float) $p->price, 'retail_value' => $p->stock * (float) $p->price,
+                'status' => $p->stock == 0 ? 'Agotado' : ($p->isLowStock() ? 'Stock bajo' : 'OK'),
+            ]);
+    }
+
+    public function purchasesBySupplier(): Collection
+    {
+        return PurchaseOrder::query()
+            ->join('suppliers', 'suppliers.id', '=', 'purchase_orders.supplier_id')
+            ->whereNotIn('purchase_orders.status', [PurchaseStatus::Borrador->value, PurchaseStatus::Cancelada->value])
+            ->whereBetween('purchase_orders.ordered_at', [$this->from, $this->to])
+            ->groupBy('suppliers.id', 'suppliers.name')
+            ->select('suppliers.name',
+                DB::raw('COUNT(purchase_orders.id) as count'),
+                DB::raw('SUM(purchase_orders.total) as total'),
+                DB::raw("SUM(CASE WHEN purchase_orders.status IN ('ordenada','parcial') THEN 1 ELSE 0 END) as open_orders"))
+            ->orderByDesc('total')
+            ->toBase()
+            ->get()
+            ->map(fn ($r) => [
+                'name' => $r->name, 'count' => (int) $r->count, 'total' => (float) $r->total, 'open' => (int) $r->open_orders,
+            ]);
+    }
+}

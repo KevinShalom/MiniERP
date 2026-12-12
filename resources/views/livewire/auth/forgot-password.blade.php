@@ -38,7 +38,7 @@ new #[Layout('components.layouts.auth')] class extends Component {
     </form>
 
     <div class="space-x-1 text-center text-sm text-zinc-400">
-        Or, return to
-        <x-text-link href="{{ route('login') }}">log in</x-text-link>
+        O regresa a
+        <x-text-link href="{{ route('login') }}">iniciar sesión</x-text-link>
     </div>
 </div>

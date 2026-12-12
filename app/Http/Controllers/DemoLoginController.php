@@ -15,8 +15,8 @@ class DemoLoginController extends Controller
 {
     public const USERS = [
         'admin' => ['email' => 'admin@minierp.test', 'label' => 'Administrador', 'description' => 'Acceso total: inventario, ventas, cobranza y usuarios', 'icon' => 'shield-check'],
-        'vendedor' => ['email' => 'vendedor@minierp.test', 'label' => 'Vendedor', 'description' => 'Cotiza, vende, cobra y consulta productos', 'icon' => 'shopping-cart'],
-        'almacen' => ['email' => 'almacen@minierp.test', 'label' => 'Almacén', 'description' => 'Da de alta productos y registra movimientos', 'icon' => 'cube'],
+        'vendedor' => ['email' => 'vendedor@minierp.test', 'label' => 'Vendedor', 'description' => 'Cotiza, vende, cobra y consulta reportes de ventas', 'icon' => 'shopping-cart'],
+        'almacen' => ['email' => 'almacen@minierp.test', 'label' => 'Almacén', 'description' => 'Productos, movimientos, compras y recepciones', 'icon' => 'cube'],
     ];
 
     public function __invoke(Request $request, string $role): RedirectResponse

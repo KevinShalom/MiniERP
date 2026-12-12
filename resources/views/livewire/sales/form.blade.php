@@ -44,14 +44,9 @@
 
             <div class="divide-y divide-zinc-100 dark:divide-zinc-800">
                 @foreach ($items as $i => $item)
-                    <div class="grid items-start gap-3 px-5 py-3 md:grid-cols-12" wire:key="item-{{ $i }}">
+                    <div class="grid items-start gap-3 px-5 py-3 md:grid-cols-12" wire:key="item-{{ $item['uid'] }}">
                         <div class="md:col-span-6">
-                            <flux:select wire:model.live="items.{{ $i }}.product_id" aria-label="Producto">
-                                <flux:select.option value="">Producto…</flux:select.option>
-                                @foreach ($this->products as $p)
-                                    <flux:select.option :value="$p->id">{{ $p->sku }} · {{ $p->name }} (stock {{ $p->stock }})</flux:select.option>
-                                @endforeach
-                            </flux:select>
+                            <livewire:product-picker wire:model.live="items.{{ $i }}.product_id" context="sale" :invalid="$errors->has('items.'.$i.'.product_id')" :key="'sale-picker-'.$item['uid']" />
                             @error("items.$i.product_id") <flux:text class="mt-1 text-xs !text-red-600">{{ $message }}</flux:text> @enderror
                             @if ($t['lines'][$i]['short'] ?? false)
                                 <flux:text class="mt-1 text-xs !text-amber-600">Solo hay {{ $t['lines'][$i]['stock'] }} en stock: no podrás confirmar hasta que entre mercancía.</flux:text>

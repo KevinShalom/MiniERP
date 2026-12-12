@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\DemoLoginController;
+use App\Http\Controllers\PurchaseDocumentController;
+use App\Http\Controllers\ReportExportController;
 use App\Http\Controllers\SaleDocumentController;
 use App\Livewire;
 use Illuminate\Support\Facades\Route;
@@ -34,10 +36,29 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('ventas/{sale}', Livewire\Sales\Show::class)->name('sales.show');
         Route::get('ventas/{sale}/pdf', [SaleDocumentController::class, 'pdf'])->name('sales.pdf');
         Route::get('ventas/{sale}/xml', [SaleDocumentController::class, 'xml'])->name('sales.xml');
+        Route::get('ventas/{sale}/pagos/{payment}/rep', [SaleDocumentController::class, 'paymentComplement'])->name('sales.rep');
         Route::get('cuentas-por-cobrar', Livewire\Receivables\Index::class)->name('receivables.index');
     });
 
+    // Compras
+    Route::middleware('permission:compras.gestionar')->group(function () {
+        Route::get('proveedores', Livewire\Suppliers\Index::class)->name('suppliers.index');
+        Route::get('compras', Livewire\Purchases\Index::class)->name('purchases.index');
+        Route::get('compras/nueva', Livewire\Purchases\Form::class)->name('purchases.create');
+        Route::get('compras/{order}/editar', Livewire\Purchases\Form::class)->name('purchases.edit');
+        Route::get('compras/{order}', Livewire\Purchases\Show::class)->name('purchases.show');
+        Route::get('compras/{order}/pdf', [PurchaseDocumentController::class, 'pdf'])->name('purchases.pdf');
+    });
+
+    // Reportes
+    Route::middleware('permission:reportes.ver')->group(function () {
+        Route::get('reportes', Livewire\Reports\Index::class)->name('reports.index');
+        Route::get('reportes/exportar/{report}', ReportExportController::class)->name('reports.export');
+    });
+
     // Administración
+    Route::get('bitacora', Livewire\Audit\Index::class)
+        ->middleware('permission:usuarios.gestionar')->name('audit.index');
     Route::get('usuarios', Livewire\Users\Index::class)
         ->middleware('permission:usuarios.gestionar')->name('users.index');
 });

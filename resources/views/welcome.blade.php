@@ -16,8 +16,8 @@
             <flux:badge color="sky" size="sm">Laravel 12 · Livewire · CFDI 4.0</flux:badge>
             <h1 class="mt-4 text-4xl font-semibold tracking-tight sm:text-5xl">Inventario, ventas y cobranza para PyMEs mexicanas</h1>
             <p class="mt-4 text-lg text-zinc-600 dark:text-zinc-400">
-                MiniERP controla existencias con kardex y costo promedio, convierte cotizaciones en ventas,
-                lleva las cuentas por cobrar y genera la pre-factura CFDI 4.0 en XML y PDF.
+                MiniERP controla existencias con kardex y costo promedio, compra a proveedores, convierte
+                cotizaciones en ventas, lleva la cobranza y genera la pre-factura y el complemento de pago CFDI 4.0.
             </p>
             <div class="mt-8 flex flex-wrap gap-3">
                 <flux:button :href="route('login')" variant="primary" icon-trailing="arrow-right">Probar la demo</flux:button>
@@ -25,12 +25,15 @@
             </div>
         </div>
 
-        <div class="mt-16 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="mt-16 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             @foreach ([
                 ['cube', 'Inventario', 'Entradas, salidas y ajustes por conteo físico. Kardex por producto y alertas de stock mínimo.'],
+                ['truck', 'Compras', 'Órdenes de compra a proveedores con recepción parcial que actualiza stock y costo promedio.'],
                 ['shopping-cart', 'Ventas', 'Cotización en borrador, confirmación con folio y descuento de stock en una sola transacción.'],
                 ['banknotes', 'Cobranza', 'Pagos parciales, saldos por cliente y antigüedad de saldos (por vencer, 30, 60, +60 días).'],
-                ['document-text', 'CFDI 4.0', 'XML con la estructura del Anexo 20 y PDF de la representación impresa (sin timbrar).'],
+                ['document-text', 'CFDI 4.0', 'Factura y complemento de pago (REP 2.0) en XML, más PDF de cotización y factura.'],
+                ['chart-bar', 'Reportes', 'Ventas, margen por producto, inventario valorizado y compras, exportables a Excel.'],
+                ['clipboard-document-list', 'Bitácora', 'Registro de quién creó, editó, vendió, cobró o recibió cada cosa y cuándo.'],
             ] as [$icon, $title, $text])
                 <div class="rounded-xl border border-zinc-200 p-5 dark:border-zinc-700">
                     <flux:icon :name="$icon" class="size-6 text-sky-600" />

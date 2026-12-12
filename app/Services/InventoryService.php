@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\MovementType;
 use App\Exceptions\BusinessRuleException;
 use App\Models\Product;
+use App\Models\PurchaseOrder;
 use App\Models\Sale;
 use App\Models\StockMovement;
 use App\Models\User;
@@ -57,8 +58,9 @@ class InventoryService
         ?Sale $sale = null,
         ?float $unitCost = null,
         ?Carbon $at = null,
+        ?PurchaseOrder $purchaseOrder = null,
     ): StockMovement {
-        return DB::transaction(function () use ($product, $type, $delta, $notes, $user, $sale, $unitCost, $at) {
+        return DB::transaction(function () use ($product, $type, $delta, $notes, $user, $sale, $unitCost, $at, $purchaseOrder) {
             /** @var Product $locked */
             $locked = Product::withTrashed()->lockForUpdate()->findOrFail($product->id);
 
@@ -71,7 +73,7 @@ class InventoryService
             }
 
             // Costo promedio ponderado en entradas con costo.
-            if ($type === MovementType::Entrada && $unitCost !== null && $newStock > 0) {
+            if (in_array($type, [MovementType::Entrada, MovementType::Compra], true) && $unitCost !== null && $newStock > 0) {
                 $locked->cost = round(
                     (($locked->stock * (float) $locked->cost) + ($delta * $unitCost)) / $newStock,
                     2
@@ -87,6 +89,7 @@ class InventoryService
                 'product_id' => $locked->id,
                 'user_id' => $user?->id,
                 'sale_id' => $sale?->id,
+                'purchase_order_id' => $purchaseOrder?->id,
                 'type' => $type,
                 'quantity' => $delta,
                 'stock_after' => $newStock,

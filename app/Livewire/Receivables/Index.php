@@ -25,7 +25,7 @@ class Index extends Component
 
     public static function bucketFor(Sale $sale): string
     {
-        $days = (int) $sale->due_date->startOfDay()->diffInDays(today(), false);
+        $days = (int) $sale->due_date->copy()->startOfDay()->diffInDays(today(), false);
 
         return match (true) {
             $days <= 0 => 'corriente',
@@ -39,8 +39,8 @@ class Index extends Component
     {
         $sales = Sale::withBalance()->with('customer')->orderBy('due_date')->get()
             ->each(function (Sale $sale) {
-                $sale->bucket = self::bucketFor($sale);
-                $sale->days_overdue = max(0, (int) $sale->due_date->startOfDay()->diffInDays(today(), false));
+                $sale->setAttribute('bucket', self::bucketFor($sale));
+                $sale->setAttribute('days_overdue', max(0, (int) $sale->due_date->copy()->startOfDay()->diffInDays(today(), false)));
             });
 
         $summary = collect(self::BUCKETS)->map(fn ($label, $key) => [

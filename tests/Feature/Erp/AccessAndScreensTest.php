@@ -34,7 +34,7 @@ class AccessAndScreensTest extends TestCase
     {
         $this->actingAs($this->userWithRole('admin'));
 
-        foreach (['dashboard', 'products.index', 'categories.index', 'movements.index', 'customers.index', 'sales.index', 'sales.create', 'receivables.index', 'users.index'] as $route) {
+        foreach (['dashboard', 'products.index', 'categories.index', 'movements.index', 'customers.index', 'sales.index', 'sales.create', 'receivables.index', 'users.index', 'purchases.index', 'purchases.create', 'suppliers.index', 'reports.index', 'audit.index'] as $route) {
             $this->get(route($route))->assertOk();
         }
     }

@@ -19,9 +19,11 @@
                     <ul class="mt-8 space-y-4 text-sm text-zinc-300">
                         @foreach ([
                             ['cube', 'Kardex por producto y costo promedio ponderado'],
+                            ['truck', 'Órdenes de compra con recepción parcial'],
                             ['shopping-cart', 'Cotización → venta con folio y descuento de stock transaccional'],
                             ['banknotes', 'Pagos parciales y antigüedad de saldos'],
-                            ['document-text', 'Pre-factura CFDI 4.0 en XML y PDF'],
+                            ['document-text', 'CFDI 4.0: factura y complemento de pago (REP)'],
+                            ['chart-bar', 'Reportes de margen e inventario exportables a Excel'],
                             ['shield-check', 'Roles y permisos: admin, vendedor y almacén'],
                         ] as [$icon, $text])
                             <li class="flex items-center gap-3">
@@ -30,7 +32,7 @@
                             </li>
                         @endforeach
                     </ul>
-                    <p class="mt-10 text-xs text-zinc-500">Laravel 12 · Livewire · Flux UI · Tailwind · Sanctum · Spatie Permission</p>
+                    <p class="mt-10 text-xs text-zinc-500">Laravel 12 · Livewire · Flux UI · Tailwind · Sanctum · Spatie · Laravel Excel</p>
                 </div>
             </div>
             <div class="w-full py-10 lg:p-8">

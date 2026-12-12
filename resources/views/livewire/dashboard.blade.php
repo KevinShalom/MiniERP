@@ -22,13 +22,15 @@
     <div class="mt-6 grid gap-4 lg:grid-cols-3">
         <div class="rounded-xl border border-zinc-200 p-5 lg:col-span-2 dark:border-zinc-700">
             <flux:heading>Ventas de los últimos 6 meses</flux:heading>
-            <div class="mt-6 flex h-56 items-end gap-3">
+            <div class="mt-6 flex items-end gap-3">
                 @foreach ($chart as $bar)
-                    <div class="flex h-full flex-1 flex-col items-center justify-end gap-2">
-                        <span class="text-xs tabular-nums text-zinc-500">{{ $bar['total'] > 0 ? '$'.number_format($bar['total'] / 1000, 1).'k' : '' }}</span>
-                        <div class="w-full rounded-t-md bg-sky-500 transition-all dark:bg-sky-400"
-                             style="height: {{ max(($bar['total'] / $chartMax) * 100, 1) }}%"
-                             title="{{ Money::format($bar['total']) }}"></div>
+                    <div class="flex flex-1 flex-col items-center gap-2">
+                        <div class="flex h-48 w-full flex-col items-center justify-end gap-1">
+                            <span class="text-xs tabular-nums text-zinc-500">{{ $bar['total'] > 0 ? '$'.number_format($bar['total'] / 1000, 1).'k' : '' }}</span>
+                            <div class="w-full rounded-t-md bg-sky-500 transition-all dark:bg-sky-400"
+                                 style="height: {{ max(($bar['total'] / $chartMax) * 85, 1) }}%"
+                                 title="{{ Money::format($bar['total']) }}"></div>
+                        </div>
                         <span class="text-xs text-zinc-500">{{ $bar['label'] }}</span>
                     </div>
                 @endforeach
@@ -38,7 +40,14 @@
         <div class="rounded-xl border border-zinc-200 p-5 dark:border-zinc-700">
             <div class="flex items-center justify-between">
                 <flux:heading>Stock bajo</flux:heading>
-                <flux:link :href="route('products.index', ['lowStock' => 1])" wire:navigate class="text-sm">Ver todos</flux:link>
+                <div class="flex items-center gap-3">
+                    @can('compras.gestionar')
+                        @if ($lowStockCount)
+                            <flux:button size="xs" icon="truck" :href="route('purchases.create', ['sugerida' => 1])" wire:navigate>Pedir</flux:button>
+                        @endif
+                    @endcan
+                    <flux:link :href="route('products.index', ['lowStock' => 1])" wire:navigate class="text-sm">Ver todos</flux:link>
+                </div>
             </div>
             <ul class="mt-4 divide-y divide-zinc-100 dark:divide-zinc-800">
                 @forelse ($lowStock as $product)

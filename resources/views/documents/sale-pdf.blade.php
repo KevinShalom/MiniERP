@@ -1,25 +1,10 @@
-@php use App\Support\Money; @endphp
+@php use App\Support\Money; $isQuote = $sale->isDraft(); @endphp
 <!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="utf-8">
-    <title>{{ $sale->folio }}</title>
-    <style>
-        * { font-family: DejaVu Sans, sans-serif; }
-        body { font-size: 10px; color: #222; margin: 0; }
-        .header { width: 100%; border-bottom: 2px solid #0ea5e9; padding-bottom: 10px; margin-bottom: 14px; }
-        .brand { font-size: 20px; font-weight: bold; color: #0ea5e9; }
-        .muted { color: #666; }
-        .right { text-align: right; }
-        table { width: 100%; border-collapse: collapse; }
-        .box { border: 1px solid #ddd; border-radius: 4px; padding: 8px; vertical-align: top; }
-        .items th { background: #f1f5f9; text-align: left; padding: 6px; border-bottom: 1px solid #cbd5e1; font-size: 9px; text-transform: uppercase; }
-        .items td { padding: 6px; border-bottom: 1px solid #eee; }
-        .totals td { padding: 3px 6px; }
-        .total-row td { font-size: 12px; font-weight: bold; border-top: 1px solid #333; }
-        .stamp { margin-top: 20px; padding: 8px; border: 1px dashed #f59e0b; color: #92400e; background: #fffbeb; font-size: 9px; }
-        h3 { font-size: 11px; margin: 0 0 4px; text-transform: uppercase; color: #0369a1; }
-    </style>
+    <title>{{ $sale->displayFolio() }}</title>
+    @include('documents.partials.styles')
 </head>
 <body>
     <table class="header">
@@ -30,10 +15,15 @@
                 <div class="muted">RFC {{ $emisor['rfc'] }} · Régimen {{ $emisor['regimen_fiscal'] }} · CP {{ $emisor['lugar_expedicion'] }}</div>
             </td>
             <td class="right">
-                <div style="font-size: 14px; font-weight: bold;">FACTURA (PRE-CFDI)</div>
-                <div>Folio <strong>{{ $sale->folio }}</strong></div>
+                <div class="doc-title">{{ $isQuote ? 'COTIZACIÓN' : 'FACTURA (PRE-CFDI)' }}</div>
+                <div>{{ $isQuote ? 'Número' : 'Folio' }} <strong>{{ $isQuote ? 'COT-'.str_pad((string) $sale->id, 6, '0', STR_PAD_LEFT) : $sale->folio }}</strong></div>
                 <div class="muted">Fecha {{ $sale->issued_at->format('d/m/Y') }}</div>
-                <div class="muted">Vence {{ $sale->due_date->format('d/m/Y') }}</div>
+                @if ($isQuote)
+                    <div class="muted">Vigente hasta {{ $sale->issued_at->copy()->addDays(15)->format('d/m/Y') }}</div>
+                @else
+                    <div class="muted">Vence {{ $sale->due_date->format('d/m/Y') }}</div>
+                    @if ($sale->uuid)<div class="muted" style="font-size: 8px;">UUID simulado {{ $sale->uuid }}</div>@endif
+                @endif
             </td>
         </tr>
     </table>
@@ -100,8 +90,12 @@
     @endif
 
     <div class="stamp">
-        Representación impresa de una pre-factura generada por MiniERP con fines de demostración.
-        No cuenta con sello digital ni timbre fiscal, por lo que no tiene validez ante el SAT.
+        @if ($isQuote)
+            Precios en pesos mexicanos más IVA, sujetos a existencia. Cotización válida por 15 días.
+        @else
+            Representación impresa de una pre-factura generada por MiniERP con fines de demostración.
+            No cuenta con sello digital ni timbre fiscal, por lo que no tiene validez ante el SAT.
+        @endif
     </div>
 </body>
 </html>

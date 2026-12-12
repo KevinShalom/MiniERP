@@ -26,6 +26,13 @@
                     @endcan
                 </flux:navlist.group>
 
+                @can('compras.gestionar')
+                    <flux:navlist.group heading="Compras" class="grid">
+                        <flux:navlist.item icon="truck" :href="route('purchases.index')" :current="request()->routeIs('purchases.*')" wire:navigate>Órdenes de compra</flux:navlist.item>
+                        <flux:navlist.item icon="building-storefront" :href="route('suppliers.index')" :current="request()->routeIs('suppliers.*')" wire:navigate>Proveedores</flux:navlist.item>
+                    </flux:navlist.group>
+                @endcan
+
                 @can('ventas.gestionar')
                     <flux:navlist.group heading="Ventas" class="grid">
                         <flux:navlist.item icon="shopping-cart" :href="route('sales.index')" :current="request()->routeIs('sales.*')" wire:navigate>Ventas</flux:navlist.item>
@@ -34,9 +41,16 @@
                     </flux:navlist.group>
                 @endcan
 
+                @can('reportes.ver')
+                    <flux:navlist.group heading="Análisis" class="grid">
+                        <flux:navlist.item icon="chart-bar" :href="route('reports.index')" :current="request()->routeIs('reports.*')" wire:navigate>Reportes</flux:navlist.item>
+                    </flux:navlist.group>
+                @endcan
+
                 @can('usuarios.gestionar')
                     <flux:navlist.group heading="Administración" class="grid">
                         <flux:navlist.item icon="shield-check" :href="route('users.index')" :current="request()->routeIs('users.*')" wire:navigate>Usuarios y roles</flux:navlist.item>
+                        <flux:navlist.item icon="clipboard-document-list" :href="route('audit.index')" :current="request()->routeIs('audit.*')" wire:navigate>Bitácora</flux:navlist.item>
                     </flux:navlist.group>
                 @endcan
             </flux:navlist>

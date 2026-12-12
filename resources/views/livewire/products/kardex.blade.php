@@ -35,8 +35,10 @@
                     <flux:table.cell>{{ $m->created_at->format('d/m/Y H:i') }}</flux:table.cell>
                     <flux:table.cell><flux:badge size="sm" :color="$m->type->color()">{{ $m->type->label() }}</flux:badge></flux:table.cell>
                     <flux:table.cell class="max-w-xs truncate">
-                        @if ($m->sale)
+                        @if ($m->sale && auth()->user()->can('ventas.gestionar'))
                             <flux:link :href="route('sales.show', $m->sale)" wire:navigate>{{ $m->notes }}</flux:link>
+                        @elseif ($m->purchase_order_id && auth()->user()->can('compras.gestionar'))
+                            <flux:link :href="route('purchases.show', $m->purchase_order_id)" wire:navigate>{{ $m->notes }}</flux:link>
                         @else
                             {{ $m->notes ?? '—' }}
                         @endif

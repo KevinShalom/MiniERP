@@ -42,7 +42,15 @@
                     <flux:table.cell><flux:badge size="sm" :color="$m->type->color()">{{ $m->type->label() }}</flux:badge></flux:table.cell>
                     <flux:table.cell align="end" class="tabular-nums {{ $m->quantity > 0 ? 'text-emerald-600' : 'text-red-600' }}">{{ $m->quantity > 0 ? '+' : '' }}{{ $m->quantity }}</flux:table.cell>
                     <flux:table.cell align="end" class="tabular-nums">{{ $m->stock_after }}</flux:table.cell>
-                    <flux:table.cell class="max-w-xs truncate">{{ $m->notes ?? '—' }}</flux:table.cell>
+                    <flux:table.cell class="max-w-xs truncate">
+                        @if ($m->sale_id && auth()->user()->can('ventas.gestionar'))
+                            <flux:link :href="route('sales.show', $m->sale_id)" wire:navigate>{{ $m->notes }}</flux:link>
+                        @elseif ($m->purchase_order_id && auth()->user()->can('compras.gestionar'))
+                            <flux:link :href="route('purchases.show', $m->purchase_order_id)" wire:navigate>{{ $m->notes }}</flux:link>
+                        @else
+                            {{ $m->notes ?? '—' }}
+                        @endif
+                    </flux:table.cell>
                     <flux:table.cell>{{ $m->user?->name ?? 'Sistema' }}</flux:table.cell>
                 </flux:table.row>
             @empty
@@ -57,12 +65,11 @@
         <form wire:submit="save" class="space-y-5">
             <flux:heading size="lg">Registrar movimiento</flux:heading>
 
-            <flux:select wire:model.live="productId" label="Producto">
-                <flux:select.option value="">Selecciona un producto</flux:select.option>
-                @foreach ($products as $p)
-                    <flux:select.option :value="$p->id">{{ $p->sku }} · {{ $p->name }} (stock {{ $p->stock }})</flux:select.option>
-                @endforeach
-            </flux:select>
+            <flux:field>
+                <flux:label>Producto</flux:label>
+                <livewire:product-picker wire:model.live="productId" context="purchase" :invalid="$errors->has('productId')" :key="'mov-picker-'.$pickerKey" />
+                <flux:error name="productId" />
+            </flux:field>
 
             <flux:radio.group wire:model.live="movementType" label="Tipo de movimiento" variant="segmented">
                 <flux:radio value="entrada" label="Entrada" />

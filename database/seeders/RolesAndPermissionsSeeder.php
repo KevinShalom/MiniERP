@@ -12,14 +12,16 @@ class RolesAndPermissionsSeeder extends Seeder
     /** Rol => permisos. El admin no necesita lista: Gate::before le da acceso total. */
     public const MATRIX = [
         'admin' => [],
-        'vendedor' => ['ventas.gestionar'],
-        'almacen' => ['productos.gestionar', 'inventario.gestionar'],
+        'vendedor' => ['ventas.gestionar', 'reportes.ver'],
+        'almacen' => ['productos.gestionar', 'inventario.gestionar', 'compras.gestionar', 'reportes.ver'],
     ];
 
     public const PERMISSIONS = [
         'productos.gestionar',
         'inventario.gestionar',
         'ventas.gestionar',
+        'compras.gestionar',
+        'reportes.ver',
         'usuarios.gestionar',
     ];
 

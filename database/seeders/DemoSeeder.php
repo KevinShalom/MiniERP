@@ -6,12 +6,16 @@ use App\Enums\MovementType;
 use App\Models\Category;
 use App\Models\Customer;
 use App\Models\Product;
+use App\Models\Supplier;
 use App\Models\User;
 use App\Services\InventoryService;
+use App\Services\PurchaseService;
 use App\Services\SaleService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Spatie\Activitylog\Models\Activity;
 
 /**
  * Datos de demostración: una distribuidora ficticia de ferretería con 6 meses
@@ -72,12 +76,26 @@ class DemoSeeder extends Seeder
         ['Escuela Técnica Industrial Tlaquepaque AC', 'ETI050915GH6', '603', 'G03', '45500', 15],
     ];
 
+    /** Proveedor ficticio por categoría: [nombre, rfc, contacto, días de entrega, días de crédito]. */
+    private const SUPPLIERS = [
+        'Herramienta manual' => ['Herramientas del Pacífico SA de CV', 'HPA120415RT3', 'Laura Méndez', 3, 30],
+        'Herramienta eléctrica' => ['Herramientas del Pacífico SA de CV', 'HPA120415RT3', 'Laura Méndez', 3, 30],
+        'Material eléctrico' => ['Eléctrica Industrial Jalisco SA de CV', 'EIJ090830KL2', 'Ricardo Salas', 2, 15],
+        'Tornillería' => ['Tornillos y Sujetadores GDL SA de CV', 'TSG150210MN8', 'Ana Paula Ruiz', 1, 0],
+        'Pintura' => ['Pinturas Occidente SA de CV', 'POC110505QZ1', 'Jorge Ibarra', 4, 30],
+        'Seguridad industrial' => ['Seguridad Laboral MX SA de CV', 'SLM180922HB5', 'Diana Torres', 5, 15],
+    ];
+
+    /** @var array<int, Supplier> product_id => proveedor */
+    private array $supplierFor = [];
+
     public function run(): void
     {
         mt_srand(2026);
 
         $inventory = app(InventoryService::class);
         $sales = app(SaleService::class);
+        $purchases = app(PurchaseService::class);
 
         $admin = $this->user('Administrador Demo', 'admin@minierp.test', 'admin');
         $seller = $this->user('Valeria Vendedora', 'vendedor@minierp.test', 'vendedor');
@@ -89,6 +107,11 @@ class DemoSeeder extends Seeder
         $products = collect();
         foreach (self::CATALOG as $categoryName => $rows) {
             $category = Category::firstOrCreate(['name' => $categoryName]);
+            [$supName, $supRfc, $contact, $lead, $credit] = self::SUPPLIERS[$categoryName];
+            $supplier = Supplier::firstOrCreate(['rfc' => $supRfc], [
+                'name' => $supName, 'contact_name' => $contact, 'lead_time_days' => $lead, 'payment_days' => $credit,
+                'email' => 'ventas@'.strtolower(substr($supRfc, 0, 3)).'.example.com', 'phone' => '33 '.mt_rand(1000, 9999).' '.mt_rand(1000, 9999),
+            ]);
 
             foreach ($rows as [$sku, $name, $satKey, $unit, $price]) {
                 $product = Product::create([
@@ -106,6 +129,7 @@ class DemoSeeder extends Seeder
                 $inventory->move($product, MovementType::Entrada, $initial, 'Inventario inicial', $warehouse,
                     unitCost: (float) $product->cost, at: $start->copy()->subDay()->setTime(9, 0));
                 $products->push($product->fresh());
+                $this->supplierFor[$product->id] = $supplier;
             }
         }
 
@@ -118,8 +142,14 @@ class DemoSeeder extends Seeder
         // ~6 meses de ventas
         $date = $start->copy();
         while ($date->lte(today())) {
+            // Reabasto quincenal: lo que esté por debajo de 3 veces el mínimo se pide a su proveedor
+            if (in_array($date->day, [1, 16], true) && $date->lt(today()->subDays(7))) {
+                $this->replenish($date->copy()->setTime(9, 0), $purchases, $warehouse);
+            }
+
             if (! $date->isSunday() && mt_rand(1, 100) <= 55) {
-                $this->createSale($date->copy()->setTime(mt_rand(9, 18), mt_rand(0, 59)), $customers, $products, $inventory, $sales, mt_rand(0, 1) ? $seller : $admin, $warehouse);
+                $saleAt = $date->copy()->setTime(mt_rand(9, 18), mt_rand(0, 59));
+                $this->createSale($saleAt->isFuture() ? now()->subMinutes(mt_rand(20, 90)) : $saleAt, $customers, $products, $purchases, $sales, mt_rand(0, 1) ? $seller : $admin, $warehouse);
             }
             $date->addDay();
         }
@@ -133,6 +163,29 @@ class DemoSeeder extends Seeder
         $sales->confirm($toCancel, $seller);
         $sales->cancel($toCancel, $admin);
 
+        // Órdenes de compra abiertas: una parcial, una en camino (atrasada) y un borrador
+        $pacifico = Supplier::where('rfc', 'HPA120415RT3')->first();
+        $partial = $purchases->saveDraft(null, ['supplier_id' => $pacifico->id, 'notes' => 'Cotización del proveedor #A-2291'], [
+            ['product_id' => Product::where('sku', 'HER-001')->value('id'), 'quantity' => 24],
+            ['product_id' => Product::where('sku', 'HER-002')->value('id'), 'quantity' => 12],
+            ['product_id' => Product::where('sku', 'ELE-003')->value('id'), 'quantity' => 20],
+        ], $warehouse);
+        $purchases->place($partial, $warehouse, now()->subDays(6));
+        $items = $partial->items()->get();
+        $purchases->receive($partial, [$items[0]->id => 24, $items[1]->id => 6], $warehouse, now()->subDays(2));
+
+        $pinturas = Supplier::where('rfc', 'POC110505QZ1')->first();
+        $late = $purchases->saveDraft(null, ['supplier_id' => $pinturas->id], [
+            ['product_id' => Product::where('sku', 'PIN-003')->value('id'), 'quantity' => 40],
+            ['product_id' => Product::where('sku', 'PIN-004')->value('id'), 'quantity' => 25],
+        ], $warehouse);
+        $purchases->place($late, $warehouse, now()->subDays(9));
+
+        $purchases->saveDraft(null, ['supplier_id' => Supplier::where('rfc', 'SLM180922HB5')->value('id'), 'notes' => 'Pendiente de autorizar'], [
+            ['product_id' => Product::where('sku', 'SEG-001')->value('id'), 'quantity' => 50],
+            ['product_id' => Product::where('sku', 'SEG-002')->value('id'), 'quantity' => 50],
+        ], $warehouse);
+
         // Algunos productos en stock bajo para que el dashboard tenga alertas
         foreach (['ELE-001', 'MAT-005', 'PIN-001', 'SEG-003'] as $sku) {
             $product = Product::where('sku', $sku)->first();
@@ -141,23 +194,33 @@ class DemoSeeder extends Seeder
                 $inventory->adjustTo($product, $target, 'Conteo físico mensual', $warehouse);
             }
         }
+
+        // Las altas del catálogo ocurrieron antes de empezar a operar
+        Activity::where('event', 'created')->update(['created_at' => $start->copy()->subDays(2)->setTime(10, 0)]);
     }
 
-    private function createSale(Carbon $at, $customers, $products, InventoryService $inventory, SaleService $service, User $seller, User $warehouse): void
+    private function createSale(Carbon $at, $customers, $products, PurchaseService $purchases, SaleService $service, User $seller, User $warehouse): void
     {
         // 40% de las ventas son de mostrador (público en general)
         $customer = mt_rand(1, 100) <= 40 ? $customers[0] : $customers[mt_rand(1, $customers->count() - 1)];
         $isCompany = $customer->tax_regime === '601';
         $items = $this->randomItems($products, mt_rand(1, $isCompany ? 4 : 2), $isCompany ? 8 : 2);
 
-        // Reabastece antes de vender si no alcanza (simula compras a proveedor)
-        foreach ($items as $item) {
-            $product = Product::find($item['product_id']);
-            if ($product->stock < $item['quantity'] + $product->min_stock) {
-                $qty = max($item['quantity'] * 3, $product->min_stock * 4);
-                $inventory->move($product, MovementType::Entrada, $qty, 'Compra a proveedor', $warehouse,
-                    unitCost: round((float) $product->cost * (mt_rand(97, 106) / 100), 2), at: $at->copy()->subDay()->setTime(8, 30));
-            }
+        // Si no alcanza, se hace una orden de compra al proveedor y se recibe antes de la venta
+        $toOrder = collect($items)->map(fn ($item) => Product::find($item['product_id']))
+            ->filter(fn (Product $p) => $p->stock < collect($items)->firstWhere('product_id', $p->id)['quantity'] + $p->min_stock);
+
+        foreach ($toOrder->groupBy(fn (Product $p) => $this->supplierFor[$p->id]->id) as $group) {
+            $supplier = $this->supplierFor[$group->first()->id];
+            $orderedAt = $at->copy()->subDays($supplier->lead_time_days + 1)->setTime(9, 0);
+            $order = $purchases->saveDraft(null, ['supplier_id' => $supplier->id], $group->map(fn (Product $p) => [
+                'product_id' => $p->id,
+                'quantity' => max($p->min_stock * 4, 6),
+                'unit_cost' => round((float) $p->cost * (mt_rand(97, 106) / 100), 2),
+            ])->all(), $warehouse);
+            $purchases->place($order, $warehouse, $orderedAt);
+            $purchases->receive($order, $order->items()->pluck('quantity', 'id')->all(), $warehouse, $at->copy()->subDay()->setTime(10, 0));
+            $order->forceFill(['created_at' => $orderedAt, 'updated_at' => $orderedAt])->saveQuietly();
         }
 
         $sale = $service->saveDraft(null, [
@@ -179,6 +242,23 @@ class DemoSeeder extends Seeder
             } elseif ($age > 10 && $roll <= 50) {
                 $service->registerPayment($sale, round($total * 0.5, 2), '03', $at->copy()->addDays(mt_rand(3, 10)), 'Anticipo SPEI '.mt_rand(100000, 999999), $seller);
             }
+        }
+    }
+
+    private function replenish(Carbon $at, PurchaseService $purchases, User $warehouse): void
+    {
+        $needed = Product::active()->whereColumn('stock', '<', DB::raw('min_stock * 3'))->get();
+
+        foreach ($needed->groupBy(fn (Product $p) => $this->supplierFor[$p->id]->id) as $group) {
+            $supplier = $this->supplierFor[$group->first()->id];
+            $order = $purchases->saveDraft(null, ['supplier_id' => $supplier->id, 'notes' => 'Reabasto quincenal'], $group->map(fn (Product $p) => [
+                'product_id' => $p->id,
+                'quantity' => $p->min_stock * 5 - $p->stock,
+                'unit_cost' => round((float) $p->cost * (mt_rand(97, 105) / 100), 2),
+            ])->all(), $warehouse);
+            $purchases->place($order, $warehouse, $at);
+            $purchases->receive($order, $order->items()->pluck('quantity', 'id')->all(), $warehouse, $at->copy()->addDays($supplier->lead_time_days)->setTime(11, 0));
+            $order->forceFill(['created_at' => $at, 'updated_at' => $at])->saveQuietly();
         }
     }
 

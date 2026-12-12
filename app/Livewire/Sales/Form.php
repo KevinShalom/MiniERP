@@ -7,11 +7,17 @@ use App\Models\Customer;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Services\SaleService;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 
+/**
+ * @property-read Collection<int, Product> $products
+ * @property-read array<string, mixed> $totals
+ */
 #[Layout('components.layouts.app')]
 class Form extends Component
 {
@@ -48,6 +54,7 @@ class Form extends Component
             $this->payment_form = $sale->payment_form;
             $this->notes = $sale->notes;
             $this->items = $sale->items->map(fn ($i) => [
+                'uid' => Str::random(8),
                 'product_id' => (string) $i->product_id,
                 'quantity' => $i->quantity,
                 'unit_price' => (string) $i->unit_price,
@@ -60,7 +67,7 @@ class Form extends Component
 
     public function addItem(): void
     {
-        $this->items[] = ['product_id' => null, 'quantity' => 1, 'unit_price' => ''];
+        $this->items[] = ['uid' => Str::random(8), 'product_id' => null, 'quantity' => 1, 'unit_price' => ''];
     }
 
     public function removeItem(int $index): void

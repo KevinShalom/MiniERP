@@ -4,13 +4,14 @@
 
 # MiniERP
 
-**ERP ligero para PyMEs mexicanas: inventario con kardex, ventas, cuentas por cobrar y pre-factura CFDI 4.0.**
+**ERP ligero para PyMEs mexicanas: inventario con kardex, compras, ventas, cobranza, reportes y CFDI 4.0.**
 
 ![Laravel](https://img.shields.io/badge/Laravel-12-FF2D20?logo=laravel&logoColor=white)
 ![Livewire](https://img.shields.io/badge/Livewire-4-FB70A9?logo=livewire&logoColor=white)
 ![PHP](https://img.shields.io/badge/PHP-8.2%2B-777BB4?logo=php&logoColor=white)
 ![Tailwind](https://img.shields.io/badge/Tailwind-4-06B6D4?logo=tailwindcss&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-60%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-80%20passing-brightgreen)
+![Larastan](https://img.shields.io/badge/Larastan-nivel%205-blueviolet)
 
 [Funcionalidades](#-funcionalidades) · [Capturas](#-recorrido-por-la-app) · [Arquitectura](#-arquitectura) · [Instalación](#-instalación-local) · [API](#-api-rest) · [Pruebas](#-pruebas)
 
@@ -27,9 +28,12 @@
 | | Módulo | Qué hace |
 |---|---|---|
 | 📦 | **Inventario** | Catálogo con claves SAT, entradas, salidas y ajustes por conteo físico. Cada cambio queda en el **kardex** con el saldo resultante y recalcula el **costo promedio ponderado**. Alertas de stock mínimo. |
-| 🛒 | **Ventas** | Cotización en borrador → venta confirmada con **folio**. El stock se descuenta en una sola transacción: si un producto no alcanza, no se descuenta nada. Cancelar regresa el inventario. |
+| 🚚 | **Compras** | Proveedores y órdenes de compra: borrador → enviada (folio OC) → **recepción parcial o total**. Cada recepción entra al kardex y recalcula el costo. Botón para generar la OC con todos los productos en stock bajo. |
+| 🛒 | **Ventas** | Cotización en borrador → venta confirmada con **folio**. El stock se descuenta en una sola transacción: si un producto no alcanza, no se descuenta nada. Cancelar regresa el inventario. Buscador de productos con autocompletado, PDF de cotización y envío por correo. |
 | 💰 | **Cobranza** | Pagos parciales o totales, saldo por cliente y **antigüedad de saldos** (por vencer, 1–30, 31–60, +60 días). Los días de crédito del cliente definen vencimiento y método PUE/PPD. |
-| 🧾 | **CFDI 4.0** | Genera el XML con la estructura del Anexo 20 (emisor, receptor, conceptos, traslados de IVA) y el PDF de la representación impresa. Sin sello ni timbre: listo para enviarse a un PAC. |
+| 🧾 | **CFDI 4.0** | XML de la factura (Anexo 20) y del **complemento de pago REP 2.0** por cada abono a ventas PPD, con parcialidad, saldos e IVA proporcional. PDF de la representación impresa. Sin sello ni timbre: listo para un PAC. |
+| 📈 | **Reportes** | Ventas por mes, por cliente y **margen por producto** (con el costo real al momento de vender), inventario valorizado y compras por proveedor. Todo se **exporta a Excel** con formato. |
+| 🕵️ | **Bitácora** | Quién creó, editó, confirmó, canceló, cobró o recibió cada cosa y cuándo, con el antes y después de cada cambio. |
 | 📊 | **Dashboard** | Ventas del mes vs. mismo periodo anterior, cartera vencida, valor del inventario, ventas de 6 meses y productos más vendidos. |
 | 🔐 | **Roles** | `admin`, `vendedor` y `almacen` con Spatie Permission: el menú, los botones, las rutas y la API respetan el rol. |
 | 🔌 | **API REST** | Tokens con Sanctum para consultar productos, clientes y ventas, y para crear y confirmar ventas. |
@@ -59,15 +63,28 @@ Pensado para que cualquiera pruebe la demo sin escribir contraseñas. Un banner 
 </tr>
 </table>
 
+### Compras
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/19-compras.png" alt="Órdenes de compra"><br><sub><b>Órdenes de compra</b> con avance de recepción y alertas de atraso.</sub></td>
+<td width="50%"><img src="docs/screenshots/22-oc-sugerida.png" alt="OC sugerida"><br><sub><b>OC sugerida</b>: un clic agrega los productos en stock bajo con la cantidad para reabastecer.</sub></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/21-recepcion.png" alt="Recepción de mercancía"><br><sub><b>Recepción parcial</b>: capturas lo que llegó y lo demás queda pendiente.</sub></td>
+<td><img src="docs/screenshots/20-compra-detalle.png" alt="Detalle de orden de compra"><br><sub><b>Detalle</b> con lo pedido vs. recibido y cada entrada al kardex.</sub></td>
+</tr>
+</table>
+
 ### Ventas
 
 <table>
 <tr>
-<td width="50%"><img src="docs/screenshots/08-venta-nueva.png" alt="Nueva venta"><br><sub><b>Nueva venta</b>: totales en vivo y aviso si una partida excede el stock.</sub></td>
+<td width="50%"><img src="docs/screenshots/08-venta-nueva.png" alt="Nueva venta"><br><sub><b>Nueva venta</b>: buscador con autocompletado, totales en vivo y aviso si una partida excede el stock.</sub></td>
 <td width="50%"><img src="docs/screenshots/18-stock-insuficiente.png" alt="Stock insuficiente"><br><sub><b>Regla de negocio</b>: no deja confirmar si no hay existencias, y no descuenta nada.</sub></td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/09-venta-detalle.png" alt="Detalle de venta"><br><sub><b>Detalle</b> con datos fiscales del cliente, condiciones y descargas PDF/XML.</sub></td>
+<td><img src="docs/screenshots/09-venta-detalle.png" alt="Detalle de venta"><br><sub><b>Detalle</b> con descargas PDF/XML, envío por correo y el XML del complemento de pago de cada abono.</sub></td>
 <td><img src="docs/screenshots/07-ventas.png" alt="Listado de ventas"><br><sub><b>Listado</b> con filtros por estado, fechas, cliente y estado de cobranza.</sub></td>
 </tr>
 </table>
@@ -81,7 +98,22 @@ Pensado para que cualquiera pruebe la demo sin escribir contraseñas. Un banner 
 </tr>
 </table>
 
-### Pre-factura CFDI 4.0
+### Reportes
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/23-reporte-ventas.png" alt="Reporte de ventas"><br><sub><b>Ventas por mes</b> con costo, margen bruto y ticket promedio.</sub></td>
+<td width="50%"><img src="docs/screenshots/24-reporte-margen.png" alt="Margen por producto"><br><sub><b>Margen por producto</b> calculado con el costo vigente al vender.</sub></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/25-reporte-inventario.png" alt="Inventario valorizado"><br><sub><b>Inventario valorizado</b> a costo y a precio de venta.</sub></td>
+<td><img src="docs/screenshots/26-bitacora.png" alt="Bitácora"><br><sub><b>Bitácora</b> filtrable por módulo y usuario.</sub></td>
+</tr>
+</table>
+
+Cada reporte se descarga en Excel (Laravel Excel) con encabezados, filtros, fila congelada y formato de moneda.
+
+### CFDI 4.0: factura y complemento de pago
 
 <table>
 <tr>
@@ -111,11 +143,25 @@ Pensado para que cualquiera pruebe la demo sin escribir contraseñas. Un banner 
 </tr>
 </table>
 
+Por cada abono a una venta PPD se genera el **complemento de pago (REP 2.0)**:
+
+```xml
+<cfdi:Comprobante Version="4.0" TipoDeComprobante="P" Moneda="XXX" SubTotal="0" Total="0" …>
+  <cfdi:Receptor … UsoCFDI="CP01"/>
+  <cfdi:Complemento>
+    <pago20:Pagos Version="2.0">
+      <pago20:Totales MontoTotalPagos="500.00" TotalTrasladosBaseIVA16="431.03" TotalTrasladosImpuestoIVA16="68.97"/>
+      <pago20:Pago FechaPago="2026-12-12T12:00:00" FormaDePagoP="03" MonedaP="MXN" Monto="500.00">
+        <pago20:DoctoRelacionado IdDocumento="2C6FF7C5-…" Serie="V" Folio="000092" NumParcialidad="1"
+            ImpSaldoAnt="883.92" ImpPagado="500.00" ImpSaldoInsoluto="383.92" ObjetoImpDR="02"> … </pago20:DoctoRelacionado>
+        …
+```
+
 ### Roles, validaciones y más
 
 <table>
 <tr>
-<td width="50%"><img src="docs/screenshots/14-rol-almacen.png" alt="Vista del rol almacén"><br><sub><b>Rol almacén</b>: sólo ve inventario; el dashboard oculta ventas y cobranza.</sub></td>
+<td width="50%"><img src="docs/screenshots/14-rol-almacen.png" alt="Vista del rol almacén"><br><sub><b>Rol almacén</b>: inventario, compras y sus reportes; el dashboard oculta ventas y cobranza.</sub></td>
 <td width="50%"><img src="docs/screenshots/13-usuarios.png" alt="Usuarios y roles"><br><sub><b>Usuarios y roles</b>: el admin cambia roles y ve los permisos de cada uno.</sub></td>
 </tr>
 <tr>
@@ -135,8 +181,12 @@ app/
 ├── Services/                 ← Reglas de negocio (la UI y la API sólo las llaman)
 │   ├── InventoryService          Único punto donde cambia el stock (transacción + lockForUpdate)
 │   ├── SaleService               Borrador → confirmada → pagos / cancelación
-│   └── CfdiXmlBuilder            Venta → XML CFDI 4.0
-├── Livewire/                 ← Pantallas (componentes de clase)
+│   ├── PurchaseService           OC borrador → enviada → recepción parcial / total
+│   ├── CfdiXmlBuilder            Venta → XML CFDI 4.0
+│   ├── PaymentComplementBuilder  Pago → XML REP (Pagos 2.0)
+│   └── AuditLog                  Eventos de negocio → bitácora (spatie/activitylog)
+├── Reports/ReportQueries     ← Una sola fuente para la pantalla y el Excel
+├── Livewire/                 ← Pantallas (componentes de clase) + ProductPicker reutilizable
 ├── Http/Controllers/Api/     ← API REST + Resources
 ├── Enums/                    ← MovementType, SaleStatus, PaymentStatus
 └── Exceptions/BusinessRuleException  ← La UI lo muestra como alerta; la API responde 422
@@ -147,6 +197,8 @@ app/
 - **El stock nunca se edita directo.** Todo pasa por `InventoryService::move()`, que bloquea la fila del producto (`lockForUpdate`), valida que no quede negativo y escribe el movimiento. Así el kardex siempre cuadra con el stock, aunque dos ventas lleguen al mismo tiempo.
 - **Transacciones en la confirmación.** Una venta con 3 productos descuenta los 3 o ninguno.
 - **Lógica fuera de la vista.** Livewire y la API usan los mismos servicios, por eso las reglas se prueban una sola vez.
+- **Costo congelado al vender.** Cada partida guarda el costo promedio vigente al confirmar, así el margen histórico no cambia cuando entran compras nuevas.
+- **Reportes con una sola fuente.** `ReportQueries` alimenta la pantalla y la exportación a Excel: lo que ves es lo que descargas.
 - **Montos redondeados por partida**, como lo pide el SAT, para que `SubTotal + Impuestos = Total` en el XML.
 
 ### Modelo de datos
@@ -154,6 +206,10 @@ app/
 ```mermaid
 erDiagram
     categories ||--o{ products : agrupa
+    suppliers ||--o{ purchase_orders : surte
+    purchase_orders ||--|{ purchase_order_items : contiene
+    products ||--o{ purchase_order_items : ""
+    purchase_orders ||--o{ stock_movements : genera
     products ||--o{ stock_movements : kardex
     products ||--o{ sale_items : ""
     customers ||--o{ sales : compra
@@ -173,7 +229,7 @@ erDiagram
         int min_stock
     }
     stock_movements {
-        string type "entrada|salida|ajuste|venta|cancelacion"
+        string type "entrada|salida|ajuste|venta|compra|cancelacion"
         int quantity "con signo"
         int stock_after
         decimal unit_cost
@@ -264,25 +320,28 @@ curl -X POST http://127.0.0.1:8000/api/sales \
 php artisan test
 ```
 
-**60 pruebas** cubren:
+**80 pruebas** cubren:
 
 - Kardex, costo promedio ponderado y ajustes por conteo
 - Flujo de ventas: totales con IVA, confirmación, **rollback por stock insuficiente**, cancelación y pagos que exceden el saldo
-- Estructura y totales del XML CFDI 4.0
-- Permisos por rol en rutas, componentes Livewire y API
-- Pantallas Livewire (alta de producto, venta, pago) y descargas PDF/XML
+- Compras: recepción parcial y total, costo promedio, no recibir de más, no cancelar con mercancía recibida, OC sugerida
+- XML CFDI 4.0 y **complemento de pago** (parcialidad, saldos e IVA proporcional)
+- Reportes (margen con costo congelado), exportación a Excel, cotización PDF y envío por correo
+- Permisos por rol en rutas, componentes Livewire, reportes y API; buscador de productos; bitácora
 
-GitHub Actions corre las pruebas y Laravel Pint en cada push.
+En cada push GitHub Actions corre las pruebas, **Larastan nivel 5** y Laravel Pint. La imagen Docker se probó con MySQL 8.4.
 
 ---
 
 ## 🗺️ Roadmap
 
-- [ ] Compras y proveedores (órdenes de compra que generan entradas)
+- [x] Compras y proveedores con recepción parcial
+- [x] Complemento de pago (REP 2.0) para ventas PPD
+- [x] Reportes exportables a Excel
+- [x] Bitácora de auditoría
 - [ ] Timbrado real con un PAC en modo sandbox
-- [ ] Complemento de pago (REP) para ventas PPD
-- [ ] Exportar reportes a Excel
-- [ ] Multi-almacén
+- [ ] Devoluciones y notas de crédito (CFDI tipo E)
+- [ ] Multi-almacén y traspasos
 
 ---
 

@@ -9,7 +9,15 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
+/**
+ * @property SaleStatus $status
+ * @property Carbon $issued_at
+ * @property Carbon $due_date
+ * @property Carbon|null $confirmed_at
+ * @property Carbon|null $cancelled_at
+ */
 class Sale extends Model
 {
     use HasFactory;
@@ -34,31 +42,37 @@ class Sale extends Model
         ];
     }
 
+    /** @return BelongsTo<Customer, $this> */
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class)->withTrashed();
     }
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
+    /** @return HasMany<SaleItem, $this> */
     public function items(): HasMany
     {
         return $this->hasMany(SaleItem::class);
     }
 
+    /** @return HasMany<Payment, $this> */
     public function payments(): HasMany
     {
         return $this->hasMany(Payment::class)->latest('paid_at');
     }
 
+    /** @param Builder<Sale> $query */
     public function scopeConfirmed(Builder $query): Builder
     {
         return $query->where('status', SaleStatus::Confirmada);
     }
 
+    /** @param Builder<Sale> $query */
     public function scopeWithBalance(Builder $query): Builder
     {
         return $query->confirmed()->whereColumn('paid_total', '<', 'total');

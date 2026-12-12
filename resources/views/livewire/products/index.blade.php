@@ -2,6 +2,9 @@
 
 <div>
     <x-page-header title="Productos" subtitle="Catálogo con precios, claves SAT y existencias">
+        @can('inventario.gestionar')
+            <flux:button icon="arrow-down-tray" :href="route('reports.export', 'inventario')">Exportar inventario</flux:button>
+        @endcan
         @can('productos.gestionar')
             <flux:button variant="primary" icon="plus" wire:click="create">Nuevo producto</flux:button>
         @endcan
