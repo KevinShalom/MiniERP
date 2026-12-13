@@ -38,7 +38,7 @@ class RolesAndPermissionsSeeder extends Seeder
             $role->syncPermissions(Permissions::expand($definition['permissions']));
         }
 
-        // Todo usuario tiene @todos, como @everyone en Discord.
+        // Todo usuario tiene el rol base @todos.
         User::query()->whereDoesntHave('roles', fn ($q) => $q->where('name', Permissions::EVERYONE))
             ->each(fn (User $user) => $user->assignRole(Permissions::EVERYONE));
 

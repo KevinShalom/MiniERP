@@ -61,7 +61,7 @@ class User extends Authenticatable // implements MustVerifyEmail
 
     protected static function booted(): void
     {
-        // Como @everyone en Discord: todo usuario nuevo recibe el rol base.
+        // Todo usuario nuevo recibe el rol base @todos.
         static::created(function (User $user) {
             if (Role::where('name', Permissions::EVERYONE)->exists()) {
                 $user->assignRole(Permissions::EVERYONE);

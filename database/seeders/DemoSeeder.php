@@ -125,7 +125,7 @@ class DemoSeeder extends Seeder
         $cashier->warehouses()->attach($this->wh['MOS']);
         $finance = $this->user('Fernanda Finanzas', 'finanzas@minierp.test', 'finanzas');
         $this->user('Gerardo Gerente', 'gerente@minierp.test', 'gerente');
-        // Varios roles a la vez, como en Discord: vende y además cobra en caja, solo en su sucursal.
+        // Varios roles a la vez: vende y además cobra en caja, solo en su sucursal.
         $branch = $this->user('Sofía Supervisora', 'sucursal@minierp.test', 'vendedor');
         $branch->assignRole('cajero');
         $branch->warehouses()->attach($this->wh['SUC']);

@@ -115,7 +115,7 @@ final class Permissions
             'description' => 'Solo lectura de todo, para socios o auditores.',
             'permissions' => ['productos.ver', 'inventario.ver', 'ventas.ver', 'compras.ver', 'caja.supervisar', 'costos.ver', 'reportes.ver', 'bitacora.ver'],
         ],
-        // Como @everyone en Discord: lo tienen todos los usuarios y siempre está hasta abajo.
+        // Lo tienen todos los usuarios y siempre está hasta abajo en la jerarquía.
         self::EVERYONE => [
             'color' => 'zinc',
             'position' => 0,

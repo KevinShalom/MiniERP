@@ -15,7 +15,7 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 
 /**
- * Roles al estilo Discord: lista ordenada por jerarquía a la izquierda y, a la derecha,
+ * Roles por jerarquía: lista ordenada a la izquierda y, a la derecha,
  * el rol seleccionado con sus pestañas de apariencia, permisos y miembros.
  */
 #[Layout('components.layouts.app')]
@@ -84,7 +84,7 @@ class Index extends Component
         return $now != $this->original;
     }
 
-    /** Crea "nuevo rol" al instante, justo arriba de @todos, como en Discord. */
+    /** Crea "nuevo rol" al instante, justo arriba de @todos. */
     public function createRole(): void
     {
         $this->authorize('usuarios.gestionar');

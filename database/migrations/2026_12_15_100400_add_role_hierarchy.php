@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        // Roles al estilo Discord: color para identificarlos y posición para la jerarquía
+        // Roles por jerarquía: color para identificarlos y posición para la jerarquía
         // (nadie administra roles ni usuarios que estén a su nivel o arriba).
         Schema::table('roles', function (Blueprint $table) {
             $table->string('color', 20)->default('zinc')->after('description');

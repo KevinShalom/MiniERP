@@ -1,7 +1,7 @@
 @php use App\Support\Permissions; @endphp
 
 <div>
-    <x-page-header title="Roles y permisos" subtitle="Como en Discord: cada persona puede tener varios roles, sus permisos se suman y el orden define quién puede administrar a quién.">
+    <x-page-header title="Roles y permisos" subtitle="Roles por jerarquía: cada persona puede tener varios roles, sus permisos se suman y el orden define quién puede administrar a quién.">
         <flux:button.group>
             <flux:button size="sm" :variant="$view === 'roles' ? 'primary' : 'outline'" icon="shield-check" wire:click="$set('view', 'roles')">Roles</flux:button>
             <flux:button size="sm" :variant="$view === 'matriz' ? 'primary' : 'outline'" icon="table-cells" wire:click="$set('view', 'matriz')">Comparar</flux:button>
@@ -218,7 +218,7 @@
                         @endif
                     </div>
 
-                    {{-- Barra de cambios sin guardar, como en Discord --}}
+                    {{-- Barra de cambios sin guardar --}}
                     @if ($dirty && ! $lock)
                         <div class="absolute inset-x-4 bottom-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-zinc-900 px-4 py-3 text-sm text-white shadow-xl dark:bg-zinc-800">
                             <span>¡Cuidado! Tienes cambios sin guardar.</span>

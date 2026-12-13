@@ -39,7 +39,7 @@
 | 📈 | **Reportes** | Ventas por mes, por cliente y **margen por producto** (con el costo real al momento de vender), inventario valorizado y compras por proveedor. Todo se **exporta a Excel** con formato. |
 | 🕵️ | **Bitácora** | Quién creó, editó, confirmó, canceló, cobró o recibió cada cosa y cuándo, con el antes y después de cada cambio. |
 | 📊 | **Dashboard** | Ventas del mes vs. mismo periodo anterior, cartera vencida, valor del inventario, ventas de 6 meses y productos más vendidos. |
-| 🔐 | **Roles y permisos** | **Como en Discord**: el administrador crea roles con nombre y color, los ordena por jerarquía y a cada persona le da uno o varios (sus permisos se suman). Nadie puede dar, quitar ni editar roles a su nivel o arriba, ni otorgar permisos que no tiene. Todos tienen el rol base `@todos`. Cada módulo separa *ver* de *gestionar*, hay un permiso aparte para **costos y márgenes** y los usuarios pueden quedar **limitados a sus almacenes**. Menú, botones, rutas, acciones de Livewire y API respetan los permisos. |
+| 🔐 | **Roles y permisos** | **Por jerarquía**: el administrador crea roles con nombre y color, los ordena por jerarquía y a cada persona le da uno o varios (sus permisos se suman). Nadie puede dar, quitar ni editar roles a su nivel o arriba, ni otorgar permisos que no tiene. Todos tienen el rol base `@todos`. Cada módulo separa *ver* de *gestionar*, hay un permiso aparte para **costos y márgenes** y los usuarios pueden quedar **limitados a sus almacenes**. Menú, botones, rutas, acciones de Livewire y API respetan los permisos. |
 | 🔌 | **API REST** | Tokens con Sanctum para consultar productos, clientes y ventas, y para crear y confirmar ventas. |
 
 ---
@@ -433,7 +433,7 @@ php artisan test
 - Seguridad: permisos en acciones de Livewire, cabeceras HTTP, límite de peticiones a la API y cuentas demo protegidas
 - Reportes (margen con costo congelado), exportación a Excel, cotización PDF y envío por correo
 - Permisos por rol en rutas, componentes Livewire, reportes y API; buscador de productos; bitácora
-- Roles estilo Discord: `@todos` automático, permisos que se suman entre varios roles, jerarquía (no administrar roles ni usuarios a tu nivel o arriba, no otorgar permisos que no tienes), crear, duplicar, reordenar y borrar roles, miembros; login por correo; costos ocultos en pantalla y en Excel, usuarios limitados a sus almacenes en Livewire y API
+- Roles por jerarquía: `@todos` automático, permisos que se suman entre varios roles, jerarquía (no administrar roles ni usuarios a tu nivel o arriba, no otorgar permisos que no tienes), crear, duplicar, reordenar y borrar roles, miembros; login por correo; costos ocultos en pantalla y en Excel, usuarios limitados a sus almacenes en Livewire y API
 - Cuentas por pagar: deuda sobre lo recibido, vencimiento, pagos parciales, no pagar de más
 - Devoluciones: regreso a almacén y merma, aplicación al saldo o reembolso, XML tipo E válido contra el XSD (también a público en general), REP con notas previas y reportes netos
 - Punto de venta: cobro con cambio, una caja por cajero, retiros, reembolsos en efectivo, corte con sobrante o faltante, tickets y permisos de supervisor

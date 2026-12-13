@@ -15,8 +15,8 @@ use Livewire\Volt\Volt;
 use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
 
-/** Roles como en Discord: varios por persona, colores, jerarquía y @todos. */
-class DiscordStyleRolesTest extends TestCase
+/** Roles por jerarquía: varios por persona, colores y @todos. */
+class RoleHierarchyTest extends TestCase
 {
     use RefreshDatabase;
 
