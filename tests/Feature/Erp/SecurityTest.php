@@ -49,7 +49,8 @@ class SecurityTest extends TestCase
 
         // Aunque alguien lograra invocar la acción, el componente vuelve a validar el permiso.
         Livewire::test(Users::class)->assertForbidden();
-        Livewire::test(Movements::class)->assertForbidden();
+        // Abre la pantalla de movimientos en modo lectura, pero guardar exige inventario.gestionar.
+        Livewire::test(Movements::class)->call('save')->assertForbidden();
 
         $this->assertTrue($target->fresh()->hasRole('almacen'));
     }

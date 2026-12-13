@@ -6,17 +6,20 @@
 |---|---|---|
 | 1. Inventario | Categorías, productos con claves SAT, kardex, entradas/salidas/ajustes, costo promedio | ✅ |
 | 2. Ventas | Borrador, confirmación con folio y descuento de stock, cancelación | ✅ |
-| 3. Roles | admin / vendedor / almacen con Spatie Permission | ✅ |
+| 3. Roles | 7 roles base, permisos ver/gestionar, editor de roles, permiso de costos, usuarios por almacén | ✅ |
 | 4. Cobranza | Pagos parciales, saldos, antigüedad de saldos | ✅ |
 | 5. Dashboard | KPIs, gráfica de 6 meses, top productos, stock bajo | ✅ |
 | 6. CFDI | XML 4.0 (sin timbrar) y PDF | ✅ |
 | 7. API | Sanctum + Resources + comando para generar tokens | ✅ |
-| 8. Calidad | 105 pruebas, Larastan nivel 5, Pint, GitHub Actions, Docker probado con MySQL | ✅ |
+| 8. Calidad | 153 pruebas, Larastan nivel 5, Pint, GitHub Actions, Docker probado con MySQL | ✅ |
 | 9b. Compras | Proveedores, OC con recepción parcial, OC sugerida por stock bajo | ✅ |
 | 9c. Reportes | Ventas, margen, inventario valorizado, compras; Excel; cotización PDF y correo | ✅ |
 | 9d. REP y bitácora | Complemento de pago 2.0, bitácora con spatie/activitylog, buscador de productos | ✅ |
 | 9e. CFDI y seguridad | Validación con XSD del SAT, sello con CSD de pruebas, endurecimiento de seguridad y SECURITY.md | ✅ |
 | 9f. Multialmacén | Almacenes, existencias/mínimo/ubicación por almacén, traspasos con tránsito, ventas y compras por almacén | ✅ |
+| 9g. Cuentas por pagar | Deuda sobre lo recibido, vencimiento, pagos a proveedores, antigüedad | ✅ |
+| 9h. Devoluciones | Devolución parcial, merma, nota de crédito CFDI tipo E, reportes netos | ✅ |
+| 9i. Punto de venta | Caja con fondo, cobro con cambio, ticket 80 mm, retiros, corte con conteo | ✅ |
 | 9. Presentación | Acceso demo por rol, landing, capturas y GIF en el README | ✅ |
 | 10. Deploy | Subir a GitHub y publicar una demo en línea | ⏳ |
 
@@ -25,7 +28,7 @@
 1. Subir el repo a GitHub (`KevinShalom/MiniERP`) y revisar que el workflow de tests pase en verde.
 2. Publicar la demo (Railway, Render o un VPS) con `APP_DEMO=true` para que los reclutadores entren con los usuarios demo.
 3. Si cambias pantallas, vuelve a tomar las capturas de `docs/screenshots`.
-4. Elegir una mejora del roadmap y hacerla tú solo: **devoluciones / notas de crédito** es la más natural (reusa `InventoryService` y el builder de CFDI).
+4. Siguientes mejoras: listas de precios y descuentos, caja y bancos, avisos automáticos con colas, importar desde Excel y timbrado con un PAC en modo pruebas.
 
 ## Para explicarlo en una entrevista
 
@@ -43,3 +46,7 @@
 - **¿Cómo sabes que el XML está bien?** Hay pruebas automáticas que lo validan contra el XSD del SAT (estructura, tipos y catálogos) y verifican el sello. Si alguien cambia un solo dato del XML, el sello deja de coincidir; también hay una prueba para eso. El comando `php artisan minierp:validar-cfdi V-000012` lo muestra en vivo.
 - **¿Qué validaciones hace el PAC que tú no?** Reglas de negocio del Anexo 20 que no están en el XSD: que el RFC y el nombre del receptor existan en la lista del SAT con ese código postal y régimen, que los totales cuadren exactamente, la vigencia del CSD, etc. El sistema ya aplica varias (nombre sin régimen societario, InformacionGlobal para público en general, PPD con forma de pago 99).
 - **¿Es seguro?** Ningún sistema es "completamente seguro", y menos sin una auditoría externa. Lo que sí puedes decir: permisos validados en la ruta y en cada acción de Livewire, consultas parametrizadas (sin inyección SQL), Blade escapa la salida (XSS), CSRF, transacciones con bloqueo para evitar sobreventa, límite de peticiones, cabeceras de seguridad, bitácora y dependencias auditadas. Todo está en SECURITY.md y tiene pruebas.
+- **¿Cómo controlas qué ve cada quien?** Cada módulo tiene un permiso de *ver* y otro de *gestionar*, y gestionar implica ver (está en `Support\Permissions`). La ruta pide ver, la pantalla oculta botones y modales sin gestionar, y cada acción vuelve a validar. Los costos son un permiso aparte que también se respeta en el Excel. Además un usuario puede quedar limitado a sus almacenes, y eso se valida también en la API.
+- **¿Qué es una nota de crédito?** Un CFDI tipo E que disminuye una factura: por devolución, descuento o bonificación. Se relaciona con la factura original con TipoRelacion 01, siempre es PUE y el receptor usa el uso G02. Si la factura aún tenía saldo, la nota lo reduce (forma de pago 17, compensación); si ya estaba pagada, se le reembolsa al cliente.
+- **¿Cómo cuadra el corte de caja?** Efectivo esperado = fondo inicial + ventas en efectivo + entradas − retiros − reembolsos en efectivo. Las ventas con tarjeta o transferencia no entran a la caja física. El cajero cuenta billetes y monedas y la diferencia queda como sobrante o faltante en la bitácora.
+- **¿Las ventas de mostrador son otra tabla?** No: son ventas normales (folio, inventario, pago PUE, CFDI) ligadas a un turno de caja. Así el kardex, los reportes y la bitácora no necesitan nada especial.

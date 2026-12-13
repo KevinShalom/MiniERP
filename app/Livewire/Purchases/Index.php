@@ -24,7 +24,7 @@ class Index extends Component
 
     public function mount(): void
     {
-        $this->authorize('compras.gestionar');
+        $this->authorize('compras.ver');
     }
 
     public function updated(): void
@@ -38,6 +38,7 @@ class Index extends Component
 
         return view('livewire.purchases.index', [
             'orders' => PurchaseOrder::query()
+                ->when(($ids = auth()->user()->allowedWarehouseIds()) !== null, fn ($q) => $q->whereIn('warehouse_id', $ids))
                 ->with(['supplier', 'items'])
                 ->when($this->search, fn ($q) => $q->where(fn ($q) => $q
                     ->where('folio', 'like', "%{$this->search}%")

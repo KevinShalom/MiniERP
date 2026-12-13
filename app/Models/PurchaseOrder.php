@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\PurchaseStatus;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -15,6 +16,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $expected_at
  * @property Carbon|null $received_at
  * @property Carbon|null $cancelled_at
+ * @property Carbon|null $due_date
  */
 class PurchaseOrder extends Model
 {
@@ -31,6 +33,9 @@ class PurchaseOrder extends Model
             'subtotal' => 'decimal:2',
             'tax' => 'decimal:2',
             'total' => 'decimal:2',
+            'payable_total' => 'decimal:2',
+            'paid_total' => 'decimal:2',
+            'due_date' => 'date',
             'received_at' => 'datetime',
             'cancelled_at' => 'datetime',
         ];
@@ -64,6 +69,44 @@ class PurchaseOrder extends Model
     public function movements(): HasMany
     {
         return $this->hasMany(StockMovement::class);
+    }
+
+    /** @return HasMany<SupplierPayment, $this> */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(SupplierPayment::class)->orderBy('paid_at')->orderBy('id');
+    }
+
+    /** Saldo por pagar al proveedor (sobre lo recibido). */
+    public function payableBalance(): float
+    {
+        return max(0, round((float) $this->payable_total - (float) $this->paid_total, 2));
+    }
+
+    /** Estado del pago al proveedor: sin_deuda, pendiente, parcial o pagada. */
+    public function paymentStatus(): string
+    {
+        return match (true) {
+            (float) $this->payable_total <= 0 => 'sin_deuda',
+            $this->payableBalance() <= 0 => 'pagada',
+            (float) $this->paid_total > 0 => 'parcial',
+            default => 'pendiente',
+        };
+    }
+
+    public function isPayableOverdue(): bool
+    {
+        return $this->payableBalance() > 0 && $this->due_date?->copy()->endOfDay()->isPast();
+    }
+
+    /**
+     * Órdenes con saldo pendiente con el proveedor.
+     *
+     * @param  Builder<PurchaseOrder>  $query
+     */
+    public function scopeWithPayableBalance(Builder $query): Builder
+    {
+        return $query->whereRaw('payable_total - paid_total > 0.005');
     }
 
     public function isDraft(): bool

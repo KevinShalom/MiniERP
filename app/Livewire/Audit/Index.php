@@ -20,6 +20,8 @@ class Index extends Component
         'ventas' => 'Ventas', 'cobranza' => 'Cobranza', 'compras' => 'Compras',
         'traspasos' => 'Traspasos', 'almacenes' => 'Almacenes',
         'productos' => 'Productos', 'clientes' => 'Clientes', 'proveedores' => 'Proveedores',
+        'devoluciones' => 'Devoluciones', 'cuentas-por-pagar' => 'Cuentas por pagar', 'caja' => 'Punto de venta',
+        'usuarios' => 'Usuarios y roles',
     ];
 
     public const EVENT_LABELS = [
@@ -27,6 +29,9 @@ class Index extends Component
         'confirmada' => ['Confirmó', 'blue'], 'cancelada' => ['Canceló', 'red'], 'pago' => ['Cobró', 'green'],
         'ordenada' => ['Ordenó', 'blue'], 'recibida' => ['Recibió', 'green'], 'enviada' => ['Envió', 'zinc'],
         'enviado' => ['Envió', 'amber'], 'recibido' => ['Recibió', 'green'], 'cancelado' => ['Canceló', 'red'],
+        'creado' => ['Creó', 'green'], 'actualizado' => ['Editó', 'blue'], 'eliminado' => ['Eliminó', 'red'],
+        'asignado' => ['Asignó', 'blue'], 'cerrada' => ['Cerró', 'zinc'],
+        'retiro' => ['Retiró', 'amber'], 'entrada' => ['Ingresó', 'green'],
     ];
 
     #[Url(except: '')]
@@ -40,7 +45,7 @@ class Index extends Component
 
     public function mount(): void
     {
-        $this->authorize('usuarios.gestionar');
+        $this->authorize('bitacora.ver');
     }
 
     public function updated(): void

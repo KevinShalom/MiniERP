@@ -231,7 +231,9 @@ class MultiWarehouseTest extends TestCase
         $this->seed(RolesAndPermissionsSeeder::class);
         $this->actingAs(tap(User::factory()->create())->assignRole('vendedor'));
 
-        $this->get(route('warehouses.index'))->assertForbidden();
-        $this->get(route('transfers.index'))->assertForbidden();
+        // Solo lectura: ve almacenes y traspasos, pero no los crea.
+        $this->get(route('warehouses.index'))->assertOk()->assertDontSee('Nuevo almacén');
+        $this->get(route('transfers.index'))->assertOk();
+        $this->get(route('transfers.create'))->assertForbidden();
     }
 }

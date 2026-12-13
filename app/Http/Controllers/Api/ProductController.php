@@ -11,6 +11,8 @@ class ProductController extends Controller
 {
     public function index(Request $request)
     {
+        abort_unless($request->user()->can('productos.ver'), 403);
+
         $products = Product::query()
             ->with(['category', 'stocks.warehouse'])
             ->search($request->string('search')->toString() ?: null)
@@ -22,8 +24,10 @@ class ProductController extends Controller
         return ProductResource::collection($products);
     }
 
-    public function show(Product $product)
+    public function show(Request $request, Product $product)
     {
+        abort_unless($request->user()->can('productos.ver'), 403);
+
         return new ProductResource($product->load(['category', 'stocks.warehouse']));
     }
 }

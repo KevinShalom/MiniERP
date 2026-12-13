@@ -64,6 +64,11 @@ class Index extends Component
 
     public bool $is_active = true;
 
+    public function mount(): void
+    {
+        $this->authorize('productos.ver');
+    }
+
     public function updated(string $property): void
     {
         if (in_array($property, ['search', 'categoryId', 'lowStock', 'warehouse'])) {
@@ -75,7 +80,7 @@ class Index extends Component
     {
         $this->authorize('productos.gestionar');
         $this->resetForm();
-        $this->initial_warehouse_id = $this->warehouse ?: (string) Warehouse::default()->id;
+        $this->initial_warehouse_id = (string) auth()->user()->defaultWarehouse()->id;
         $this->showForm = true;
     }
 
@@ -120,9 +125,20 @@ class Index extends Component
         ]);
 
         $initialStock = (int) ($data['initial_stock'] ?? 0);
-        $initialWarehouse = Warehouse::find($data['initial_warehouse_id'] ?? null) ?? Warehouse::default();
+        $initialWarehouse = Warehouse::find($data['initial_warehouse_id'] ?? null) ?? auth()->user()->defaultWarehouse();
+
+        if ($initialStock > 0 && ! auth()->user()->canUseWarehouse($initialWarehouse)) {
+            $this->addError('initial_warehouse_id', 'No tienes acceso a ese almacén.');
+
+            return;
+        }
         unset($data['initial_stock'], $data['initial_warehouse_id']);
         $data['sku'] = mb_strtoupper($data['sku']);
+
+        // Sin permiso de costos el campo no se muestra: no se toca el costo existente.
+        if (! auth()->user()->can('costos.ver')) {
+            unset($data['cost']);
+        }
 
         if ($this->editingId) {
             Product::findOrFail($this->editingId)->update($data);
@@ -131,7 +147,7 @@ class Index extends Component
             $product = Product::create($data);
 
             if ($initialStock > 0) {
-                $inventory->entry($product, $initialStock, (float) $data['cost'], 'Inventario inicial', auth()->user(), $initialWarehouse);
+                $inventory->entry($product, $initialStock, (float) ($data['cost'] ?? 0), 'Inventario inicial', auth()->user(), $initialWarehouse);
             }
 
             $this->success('Producto creado.');
@@ -173,6 +189,7 @@ class Index extends Component
             'products' => $products,
             'categories' => Category::orderBy('name')->get(),
             'warehouses' => Warehouse::active()->orderBy('code')->get(),
+            'myWarehouses' => Warehouse::active()->availableTo(auth()->user())->orderBy('code')->get(),
             'selectedWarehouse' => $warehouse,
         ]);
     }

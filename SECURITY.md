@@ -9,6 +9,10 @@ Es un proyecto de portafolio: aplica las prácticas estándar de Laravel y OWASP
 | Riesgo | Cómo se mitiga |
 |---|---|
 | Acceso indebido | Autenticación de Laravel y permisos con Spatie Permission. Cada ruta exige su permiso **y** cada componente Livewire lo vuelve a validar en `mount()` y en cada acción (`$this->authorize()`), además de registrar el middleware de permisos como persistente para las peticiones de Livewire. Probado en `tests/Feature/Erp/SecurityTest.php`. |
+| Control de vista | Cada módulo separa *ver* de *gestionar*: un rol de solo lectura ve las pantallas sin botones ni modales de edición, y las acciones fallan con 403 aunque se llamen a mano. El permiso `costos.ver` oculta costos, márgenes y valor del inventario en pantallas, reportes y exportaciones a Excel, y sin él el formulario de producto no puede cambiar el costo. |
+| Acceso por almacén | Un usuario puede quedar limitado a ciertos almacenes: no ve ventas, compras, traspasos ni movimientos de otros, no abre su detalle ni sus PDF/XML (403), y no puede vender, recibir, traspasar, ajustar, devolver ni abrir caja ahí. Se valida en Livewire, en los documentos y en la API. |
+| Editor de roles | Solo con `usuarios.gestionar`. El rol administrador no se puede editar, los roles base no se pueden borrar, un rol con usuarios no se puede eliminar y nadie puede cambiar su propio rol o almacenes. Cada cambio de permisos queda en la bitácora con lo agregado y lo quitado. |
+| Caja | Una sola caja abierta por cajero; solo quien la abrió cobra en ella; el corte lo hace el cajero o un supervisor (`caja.supervisar`); no se puede retirar más efectivo del que hay. El cajero solo ve sus turnos y tickets. |
 | Inyección SQL | Todas las consultas usan Eloquent / Query Builder con parámetros enlazados. No hay SQL armado con texto del usuario. |
 | XSS | Blade escapa toda la salida (`{{ }}`); no se usa `{!! !!}` con datos de usuario. |
 | CSRF | Token CSRF de Laravel en formularios y en las peticiones de Livewire. |
@@ -23,7 +27,7 @@ Es un proyecto de portafolio: aplica las prácticas estándar de Laravel y OWASP
 | Demo pública | Las cuentas demo no se pueden editar, borrar ni cambiar de rol, y los datos se restauran cada noche. |
 | Trazabilidad | Bitácora de auditoría (spatie/activitylog): quién creó, cambió, vendió, cobró o recibió qué y cuándo. |
 | Dependencias | `composer audit` y `npm audit` sin vulnerabilidades conocidas al momento de publicar. |
-| Calidad del código | 105 pruebas automatizadas, Larastan nivel 5 y Laravel Pint en GitHub Actions. |
+| Calidad del código | 153 pruebas automatizadas, Larastan nivel 5 y Laravel Pint en GitHub Actions. |
 
 ## Lo que queda fuera de alcance
 
@@ -34,7 +38,7 @@ Es un proyecto de portafolio: aplica las prácticas estándar de Laravel y OWASP
 
 ## Facturación electrónica
 
-El XML del CFDI 4.0 y del complemento de pagos 2.0 se valida contra los **XSD oficiales del SAT**
+El XML del CFDI 4.0 (factura tipo I y nota de crédito tipo E) y del complemento de pagos 2.0 se valida contra los **XSD oficiales del SAT**
 y se **sella con un CSD** (por defecto el CSD de pruebas que publica el SAT). El sistema **no está
 conectado al SAT ni a un PAC**, por lo que los comprobantes no tienen timbre fiscal (UUID) ni
 validez fiscal. Un CSD real se configura con `MINIERP_CSD_CER`, `MINIERP_CSD_KEY` y

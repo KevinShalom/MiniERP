@@ -41,15 +41,23 @@
 
     <div class="mb-6 flex flex-wrap gap-2">
         @if ($s === TransferStatus::Borrador)
+            @can('inventario.gestionar')
             <flux:button icon="pencil-square" :href="route('transfers.edit', $transfer)" wire:navigate>Editar</flux:button>
+            @endcan
+            @can('inventario.gestionar')
             <flux:button variant="primary" icon="truck" wire:click="send">Enviar</flux:button>
+            @endcan
         @endif
         @if ($s === TransferStatus::EnTransito)
+            @can('inventario.gestionar')
             <flux:button variant="primary" icon="inbox-arrow-down" wire:click="receive" wire:confirm="¿Confirmas que llegó toda la mercancía a {{ $transfer->toWarehouse->name }}?">Recibir en {{ $transfer->toWarehouse->code }}</flux:button>
+            @endcan
         @endif
         @if (in_array($s, [TransferStatus::Borrador, TransferStatus::EnTransito], true))
+            @can('inventario.gestionar')
             <flux:button variant="ghost" icon="x-circle" class="ml-auto !text-red-600" wire:click="cancel"
                 wire:confirm="{{ $s === TransferStatus::EnTransito ? 'La mercancía regresará al origen. ¿Cancelar?' : '¿Cancelar el borrador?' }}">Cancelar traspaso</flux:button>
+            @endcan
         @endif
     </div>
 

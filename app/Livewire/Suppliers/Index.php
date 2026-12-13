@@ -40,7 +40,7 @@ class Index extends Component
 
     public function mount(): void
     {
-        $this->authorize('compras.gestionar');
+        $this->authorize('compras.ver');
     }
 
     public function updatedSearch(): void
@@ -99,6 +99,9 @@ class Index extends Component
                     ->selectRaw('COALESCE(SUM(total), 0)')
                     ->whereColumn('supplier_id', 'suppliers.id')
                     ->whereIn('status', ['parcial', 'recibida'])])
+                ->addSelect(['balance' => PurchaseOrder::query()
+                    ->selectRaw('COALESCE(SUM(payable_total - paid_total), 0)')
+                    ->whereColumn('supplier_id', 'suppliers.id')])
                 ->when($this->search, fn ($q) => $q->where(fn ($q) => $q
                     ->where('name', 'like', "%{$this->search}%")
                     ->orWhere('rfc', 'like', "%{$this->search}%")))

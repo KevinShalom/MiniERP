@@ -12,7 +12,8 @@ class CustomerFactory extends Factory
     {
         return [
             'name' => fake()->company(),
-            'rfc' => strtoupper(fake()->bothify('???').'0'.fake()->numberBetween(10101, 91231).fake()->bothify('?#?')),
+            // RFC con fecha válida y homoclave, para que el XML pase el patrón del XSD.
+            'rfc' => strtoupper(fake()->lexify('???')).sprintf('%02d%02d%02d', fake()->numberBetween(0, 99), fake()->numberBetween(1, 12), fake()->numberBetween(1, 28)).strtoupper(fake()->bothify('?#')).fake()->randomDigit(),
             'tax_regime' => '601',
             'zip_code' => '44100',
             'cfdi_use' => 'G03',

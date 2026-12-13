@@ -25,7 +25,7 @@ class Index extends Component
 
     public function mount(): void
     {
-        $this->authorize('inventario.gestionar');
+        $this->authorize('inventario.ver');
     }
 
     public function updated(): void
@@ -37,6 +37,7 @@ class Index extends Component
     {
         return view('livewire.transfers.index', [
             'transfers' => Transfer::query()
+                ->when(($ids = auth()->user()->allowedWarehouseIds()) !== null, fn ($q) => $q->where(fn ($q) => $q->whereIn('from_warehouse_id', $ids)->orWhereIn('to_warehouse_id', $ids)))
                 ->with(['fromWarehouse', 'toWarehouse', 'items'])
                 ->when($this->status, fn ($q) => $q->where('status', $this->status))
                 ->when($this->warehouse, fn ($q) => $q->where(fn ($q) => $q->where('from_warehouse_id', $this->warehouse)->orWhere('to_warehouse_id', $this->warehouse)))

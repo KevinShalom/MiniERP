@@ -35,7 +35,9 @@ class PaymentComplementBuilder
         $emisor = config('minierp.emisor');
         $previous = $sale->payments->filter(fn (Payment $p) => $p->paid_at->lt($payment->paid_at) || ($p->paid_at->eq($payment->paid_at) && $p->id < $payment->id));
         $parcialidad = $previous->count() + 1;
-        $saldoAnterior = round((float) $sale->total - (float) $previous->sum('amount'), 2);
+        // Las notas de crédito aplicadas antes del pago también reducen el saldo del documento.
+        $credited = $sale->creditNotes->filter(fn ($nc) => $nc->issued_at->lte($payment->paid_at->copy()->endOfDay()))->sum('applied_total');
+        $saldoAnterior = round((float) $sale->total - (float) $previous->sum('amount') - (float) $credited, 2);
         $pagado = (float) $payment->amount;
         $saldoInsoluto = round($saldoAnterior - $pagado, 2);
         $proporcion = $pagado / (float) $sale->total;

@@ -49,7 +49,7 @@ class Form extends Component
             $this->notes = $transfer->notes;
             $this->items = $transfer->items->map(fn ($i) => ['uid' => Str::random(8), 'product_id' => (string) $i->product_id, 'quantity' => $i->quantity])->all();
         } else {
-            $this->from_warehouse_id = (string) Warehouse::default()->id;
+            $this->from_warehouse_id = (string) auth()->user()->defaultWarehouse()->id;
             $this->to_warehouse_id = request('to') ? (string) request('to') : null;
             $this->addItem();
         }
@@ -128,6 +128,7 @@ class Form extends Component
         $transfer = null;
 
         $ok = $this->attempt(function () use ($service, $send, &$transfer) {
+            auth()->user()->ensureWarehouse((int) $this->from_warehouse_id);
             $transfer = $service->saveDraft($this->transfer, [
                 'from_warehouse_id' => $this->from_warehouse_id,
                 'to_warehouse_id' => $this->to_warehouse_id,
@@ -150,6 +151,7 @@ class Form extends Component
     {
         return view('livewire.transfers.form', [
             'warehouses' => Warehouse::active()->orderBy('code')->get(),
+            'originWarehouses' => Warehouse::active()->availableTo(auth()->user())->orderBy('code')->get(),
         ])->title($this->transfer ? 'Editar '.$this->transfer->displayFolio() : 'Nuevo traspaso');
     }
 }

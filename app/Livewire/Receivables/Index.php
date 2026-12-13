@@ -37,7 +37,7 @@ class Index extends Component
 
     public function mount(): void
     {
-        $this->authorize('ventas.gestionar');
+        $this->authorize('ventas.ver');
     }
 
     public function render()

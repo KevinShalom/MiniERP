@@ -15,11 +15,15 @@
         @endcan
     </x-page-header>
 
-    <div class="mb-6 grid gap-4 sm:grid-cols-4">
+    <div @class(['mb-6 grid gap-4', 'sm:grid-cols-4' => auth()->user()->can('costos.ver'), 'sm:grid-cols-2' => ! auth()->user()->can('costos.ver')])>
         <x-stat-card label="Stock total" :value="$product->stock" :tone="$product->isLowStock() ? 'amber' : 'zinc'" :hint="'Mínimo general: '.$product->min_stock" />
+        @can('costos.ver')
         <x-stat-card label="Costo promedio" :value="Money::format($product->cost)" />
+        @endcan
         <x-stat-card label="Precio (sin IVA)" :value="Money::format($product->price)" :hint="'Con IVA: '.Money::format($product->priceWithTax())" />
+        @can('costos.ver')
         <x-stat-card label="Valor en inventario" :value="Money::format($product->stock * (float) $product->cost)" tone="blue" />
+        @endcan
     </div>
 
     <x-flash :success="$flashSuccess" :error="$flashError" />
@@ -77,7 +81,7 @@
             <flux:table.column align="end">Cantidad</flux:table.column>
             <flux:table.column align="end">Saldo almacén</flux:table.column>
             <flux:table.column align="end">Total</flux:table.column>
-            <flux:table.column align="end">Costo unit.</flux:table.column>
+            @can('costos.ver')<flux:table.column align="end">Costo unit.</flux:table.column>@endcan
             <flux:table.column>Usuario</flux:table.column>
         </flux:table.columns>
         <flux:table.rows>
@@ -87,11 +91,11 @@
                     <flux:table.cell><flux:badge size="sm">{{ $m->warehouse?->code ?? '—' }}</flux:badge></flux:table.cell>
                     <flux:table.cell><flux:badge size="sm" :color="$m->type->color()">{{ $m->type->label() }}</flux:badge></flux:table.cell>
                     <flux:table.cell class="max-w-xs truncate">
-                        @if ($m->sale && auth()->user()->can('ventas.gestionar'))
+                        @if ($m->sale && auth()->user()->can('ventas.ver'))
                             <flux:link :href="route('sales.show', $m->sale)" wire:navigate>{{ $m->notes }}</flux:link>
-                        @elseif ($m->transfer_id && auth()->user()->can('inventario.gestionar'))
+                        @elseif ($m->transfer_id && auth()->user()->can('inventario.ver'))
                             <flux:link :href="route('transfers.show', $m->transfer_id)" wire:navigate>{{ $m->notes }}</flux:link>
-                        @elseif ($m->purchase_order_id && auth()->user()->can('compras.gestionar'))
+                        @elseif ($m->purchase_order_id && auth()->user()->can('compras.ver'))
                             <flux:link :href="route('purchases.show', $m->purchase_order_id)" wire:navigate>{{ $m->notes }}</flux:link>
                         @else
                             {{ $m->notes ?? '—' }}
@@ -102,7 +106,7 @@
                     </flux:table.cell>
                     <flux:table.cell align="end" class="tabular-nums font-medium">{{ $m->stock_after }}</flux:table.cell>
                     <flux:table.cell align="end" class="tabular-nums text-zinc-500">{{ $m->total_after ?? '—' }}</flux:table.cell>
-                    <flux:table.cell align="end" class="tabular-nums">{{ $m->unit_cost !== null ? Money::format($m->unit_cost) : '—' }}</flux:table.cell>
+                    @can('costos.ver')<flux:table.cell align="end" class="tabular-nums">{{ $m->unit_cost !== null ? Money::format($m->unit_cost) : '—' }}</flux:table.cell>@endcan
                     <flux:table.cell>{{ $m->user?->name ?? 'Sistema' }}</flux:table.cell>
                 </flux:table.row>
             @empty

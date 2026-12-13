@@ -37,6 +37,9 @@ class Sale extends Model
             'tax' => 'decimal:2',
             'total' => 'decimal:2',
             'paid_total' => 'decimal:2',
+            'credited_total' => 'decimal:2',
+            'pos_received' => 'decimal:2',
+            'pos_change' => 'decimal:2',
             'confirmed_at' => 'datetime',
             'cancelled_at' => 'datetime',
         ];
@@ -81,12 +84,37 @@ class Sale extends Model
     /** @param Builder<Sale> $query */
     public function scopeWithBalance(Builder $query): Builder
     {
-        return $query->confirmed()->whereColumn('paid_total', '<', 'total');
+        return $query->confirmed()->whereRaw('total - paid_total - credited_total > 0.005');
     }
 
+    /** Saldo por cobrar: total menos pagos y menos notas de crédito aplicadas. */
     public function balance(): float
     {
-        return round((float) $this->total - (float) $this->paid_total, 2);
+        return max(0, round((float) $this->total - (float) $this->paid_total - (float) $this->credited_total, 2));
+    }
+
+    /** @return BelongsTo<CashSession, $this> */
+    public function cashSession(): BelongsTo
+    {
+        return $this->belongsTo(CashSession::class);
+    }
+
+    public function isPosSale(): bool
+    {
+        return $this->cash_session_id !== null;
+    }
+
+    /** @return HasMany<CreditNote, $this> */
+    public function creditNotes(): HasMany
+    {
+        return $this->hasMany(CreditNote::class)->orderBy('issued_at')->orderBy('id');
+    }
+
+    /** Hay piezas que todavía se pueden devolver. */
+    public function hasReturnableItems(): bool
+    {
+        return $this->status === SaleStatus::Confirmada
+            && $this->items->contains(fn (SaleItem $i) => $i->returnable() > 0);
     }
 
     public function paymentStatus(): PaymentStatus

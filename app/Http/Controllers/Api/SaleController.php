@@ -15,7 +15,7 @@ class SaleController extends Controller
 
     public function index(Request $request)
     {
-        $this->authorizeSales($request);
+        abort_unless($request->user()->can('ventas.ver'), 403, 'No tienes permiso para ver ventas.');
 
         return SaleResource::collection(
             Sale::with('customer')
@@ -27,7 +27,7 @@ class SaleController extends Controller
 
     public function show(Request $request, Sale $sale)
     {
-        $this->authorizeSales($request);
+        abort_unless($request->user()->can('ventas.ver'), 403, 'No tienes permiso para ver ventas.');
 
         return new SaleResource($sale->load(['customer', 'items']));
     }
@@ -39,6 +39,7 @@ class SaleController extends Controller
 
         $data = $request->validate([
             'customer_id' => ['required', 'exists:customers,id'],
+            'warehouse_id' => ['nullable', 'exists:warehouses,id'],
             'issued_at' => ['nullable', 'date'],
             'notes' => ['nullable', 'string', 'max:1000'],
             'items' => ['required', 'array', 'min:1'],
@@ -47,7 +48,13 @@ class SaleController extends Controller
             'items.*.unit_price' => ['nullable', 'numeric', 'gt:0'],
         ]);
 
-        $sale = $this->run(fn () => $this->sales->saveDraft(null, $data, $data['items'], $request->user()));
+        $data['warehouse_id'] = (int) ($data['warehouse_id'] ?? $request->user()->defaultWarehouse()->id);
+
+        $sale = $this->run(function () use ($data, $request) {
+            $request->user()->ensureWarehouse($data['warehouse_id']);
+
+            return $this->sales->saveDraft(null, $data, $data['items'], $request->user());
+        });
 
         return (new SaleResource($sale->load(['customer', 'items'])))->response()->setStatusCode(201);
     }
@@ -56,7 +63,11 @@ class SaleController extends Controller
     {
         $this->authorizeSales($request);
 
-        $sale = $this->run(fn () => $this->sales->confirm($sale, $request->user()));
+        $sale = $this->run(function () use ($sale, $request) {
+            $request->user()->ensureWarehouse($sale->warehouse_id);
+
+            return $this->sales->confirm($sale, $request->user());
+        });
 
         return new SaleResource($sale->load(['customer', 'items']));
     }

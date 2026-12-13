@@ -17,7 +17,7 @@ class Index extends Component
     public const TABS = [
         'ventas' => ['label' => 'Ventas por mes', 'icon' => 'calendar'],
         'clientes' => ['label' => 'Por cliente', 'icon' => 'users'],
-        'productos' => ['label' => 'Por producto y margen', 'icon' => 'cube'],
+        'productos' => ['label' => 'Por producto', 'icon' => 'cube'],
         'inventario' => ['label' => 'Inventario valorizado', 'icon' => 'archive-box'],
         'compras' => ['label' => 'Compras por proveedor', 'icon' => 'truck'],
     ];
@@ -76,6 +76,7 @@ class Index extends Component
             'rows' => $rows,
             'tabs' => array_intersect_key(self::TABS, array_flip($this->allowedTabs())),
             'warehouses' => Warehouse::orderBy('code')->get(),
+            'showCosts' => auth()->user()->can('costos.ver'),
             'byWarehouse' => $this->tab === 'inventario' && ! $this->warehouse ? $q->valuationByWarehouse() : collect(),
         ]);
     }

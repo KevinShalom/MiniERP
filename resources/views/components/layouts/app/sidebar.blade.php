@@ -16,32 +16,56 @@
                     <flux:navlist.item icon="home" :href="route('dashboard')" :current="request()->routeIs('dashboard')" wire:navigate>Dashboard</flux:navlist.item>
                 </flux:navlist.group>
 
-                <flux:navlist.group heading="Inventario" class="grid">
-                    <flux:navlist.item icon="cube" :href="route('products.index')" :current="request()->routeIs('products.*')" wire:navigate>Productos</flux:navlist.item>
-                    @can('productos.gestionar')
-                        <flux:navlist.item icon="tag" :href="route('categories.index')" :current="request()->routeIs('categories.*')" wire:navigate>Categorías</flux:navlist.item>
-                    @endcan
-                    @can('inventario.gestionar')
-                        <flux:navlist.item icon="adjustments-horizontal" :href="route('movements.index')" :current="request()->routeIs('movements.*')" wire:navigate>Movimientos</flux:navlist.item>
-                        <flux:navlist.item icon="building-office-2" :href="route('warehouses.index')" :current="request()->routeIs('warehouses.*')" wire:navigate>Almacenes</flux:navlist.item>
-                        <flux:navlist.item icon="arrows-right-left" :href="route('transfers.index')" :current="request()->routeIs('transfers.*')" wire:navigate>Traspasos</flux:navlist.item>
-                    @endcan
-                </flux:navlist.group>
+                @canany(['pos.usar', 'caja.supervisar'])
+                    <flux:navlist.group heading="Punto de venta" class="grid">
+                        @can('pos.usar')
+                            <flux:navlist.item icon="calculator" :href="route('pos.index')" :current="request()->routeIs('pos.*')" wire:navigate>Caja</flux:navlist.item>
+                        @endcan
+                        <flux:navlist.item icon="receipt-percent" :href="route('cash.index')" :current="request()->routeIs('cash.*')" wire:navigate>Cortes de caja</flux:navlist.item>
+                    </flux:navlist.group>
+                @endcanany
 
-                @can('compras.gestionar')
+                @canany(['productos.ver', 'inventario.ver'])
+                    <flux:navlist.group heading="Inventario" class="grid">
+                        @can('productos.ver')
+                            <flux:navlist.item icon="cube" :href="route('products.index')" :current="request()->routeIs('products.*')" wire:navigate>Productos</flux:navlist.item>
+                        @endcan
+                        @can('productos.gestionar')
+                            <flux:navlist.item icon="tag" :href="route('categories.index')" :current="request()->routeIs('categories.*')" wire:navigate>Categorías</flux:navlist.item>
+                        @endcan
+                        @can('inventario.ver')
+                            <flux:navlist.item icon="adjustments-horizontal" :href="route('movements.index')" :current="request()->routeIs('movements.*')" wire:navigate>Movimientos</flux:navlist.item>
+                            <flux:navlist.item icon="building-office-2" :href="route('warehouses.index')" :current="request()->routeIs('warehouses.*')" wire:navigate>Almacenes</flux:navlist.item>
+                            <flux:navlist.item icon="arrows-right-left" :href="route('transfers.index')" :current="request()->routeIs('transfers.*')" wire:navigate>Traspasos</flux:navlist.item>
+                        @endcan
+                    </flux:navlist.group>
+                @endcanany
+
+                @can('compras.ver')
                     <flux:navlist.group heading="Compras" class="grid">
                         <flux:navlist.item icon="truck" :href="route('purchases.index')" :current="request()->routeIs('purchases.*')" wire:navigate>Órdenes de compra</flux:navlist.item>
                         <flux:navlist.item icon="building-storefront" :href="route('suppliers.index')" :current="request()->routeIs('suppliers.*')" wire:navigate>Proveedores</flux:navlist.item>
                     </flux:navlist.group>
                 @endcan
 
-                @can('ventas.gestionar')
+                @can('ventas.ver')
                     <flux:navlist.group heading="Ventas" class="grid">
                         <flux:navlist.item icon="shopping-cart" :href="route('sales.index')" :current="request()->routeIs('sales.*')" wire:navigate>Ventas</flux:navlist.item>
                         <flux:navlist.item icon="users" :href="route('customers.index')" :current="request()->routeIs('customers.*')" wire:navigate>Clientes</flux:navlist.item>
-                        <flux:navlist.item icon="banknotes" :href="route('receivables.index')" :current="request()->routeIs('receivables.*')" wire:navigate>Cuentas por cobrar</flux:navlist.item>
+                        <flux:navlist.item icon="arrow-uturn-left" :href="route('returns.index')" :current="request()->routeIs('returns.*')" wire:navigate>Devoluciones</flux:navlist.item>
                     </flux:navlist.group>
                 @endcan
+
+                @canany(['ventas.ver', 'compras.ver'])
+                    <flux:navlist.group heading="Finanzas" class="grid">
+                        @can('ventas.ver')
+                            <flux:navlist.item icon="banknotes" :href="route('receivables.index')" :current="request()->routeIs('receivables.*')" wire:navigate>Cuentas por cobrar</flux:navlist.item>
+                        @endcan
+                        @can('compras.ver')
+                            <flux:navlist.item icon="credit-card" :href="route('payables.index')" :current="request()->routeIs('payables.*')" wire:navigate>Cuentas por pagar</flux:navlist.item>
+                        @endcan
+                    </flux:navlist.group>
+                @endcanany
 
                 @can('reportes.ver')
                     <flux:navlist.group heading="Análisis" class="grid">
@@ -49,18 +73,23 @@
                     </flux:navlist.group>
                 @endcan
 
-                @can('usuarios.gestionar')
+                @canany(['usuarios.gestionar', 'bitacora.ver'])
                     <flux:navlist.group heading="Administración" class="grid">
-                        <flux:navlist.item icon="shield-check" :href="route('users.index')" :current="request()->routeIs('users.*')" wire:navigate>Usuarios y roles</flux:navlist.item>
-                        <flux:navlist.item icon="clipboard-document-list" :href="route('audit.index')" :current="request()->routeIs('audit.*')" wire:navigate>Bitácora</flux:navlist.item>
+                        @can('usuarios.gestionar')
+                            <flux:navlist.item icon="users" :href="route('users.index')" :current="request()->routeIs('users.*')" wire:navigate>Usuarios</flux:navlist.item>
+                            <flux:navlist.item icon="shield-check" :href="route('roles.index')" :current="request()->routeIs('roles.*')" wire:navigate>Roles y permisos</flux:navlist.item>
+                        @endcan
+                        @can('bitacora.ver')
+                            <flux:navlist.item icon="clipboard-document-list" :href="route('audit.index')" :current="request()->routeIs('audit.*')" wire:navigate>Bitácora</flux:navlist.item>
+                        @endcan
                     </flux:navlist.group>
-                @endcan
+                @endcanany
             </flux:navlist>
 
             <flux:spacer />
 
             <div class="px-2 text-xs text-zinc-400">
-                Rol: <span class="font-medium text-zinc-200">{{ auth()->user()->getRoleNames()->map(fn ($r) => ucfirst($r))->join(', ') ?: 'Sin rol' }}</span>
+                Rol: <span class="font-medium text-zinc-200">{{ auth()->user()->roles->map(fn ($r) => $r->label ?: ucfirst($r->name))->join(', ') ?: 'Sin rol' }}</span>
             </div>
 
             <!-- Desktop User Menu -->

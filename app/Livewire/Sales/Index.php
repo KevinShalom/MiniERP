@@ -30,7 +30,7 @@ class Index extends Component
 
     public function mount(): void
     {
-        $this->authorize('ventas.gestionar');
+        $this->authorize('ventas.ver');
     }
 
     public function updated(): void
@@ -46,6 +46,7 @@ class Index extends Component
     public function render()
     {
         $query = Sale::query()
+            ->when(($ids = auth()->user()->allowedWarehouseIds()) !== null, fn ($q) => $q->whereIn('warehouse_id', $ids))
             ->with('customer')
             ->when($this->search, fn ($q) => $q->where(fn ($q) => $q
                 ->where('folio', 'like', "%{$this->search}%")

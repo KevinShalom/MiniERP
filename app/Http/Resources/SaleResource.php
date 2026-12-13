@@ -25,6 +25,7 @@ class SaleResource extends JsonResource
             'tax' => (float) $this->tax,
             'total' => (float) $this->total,
             'paid_total' => (float) $this->paid_total,
+            'credited_total' => (float) $this->credited_total,
             'balance' => $this->balance(),
             'items' => $this->whenLoaded('items', fn () => $this->items->map(fn ($i) => [
                 'product_id' => $i->product_id,

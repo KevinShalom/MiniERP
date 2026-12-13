@@ -68,7 +68,7 @@ class Form extends Component
             ])->all();
         } else {
             $this->issued_at = now()->toDateString();
-            $this->warehouse_id = (string) Warehouse::default()->id;
+            $this->warehouse_id = (string) auth()->user()->defaultWarehouse()->id;
             $this->addItem();
         }
     }
@@ -177,6 +177,7 @@ class Form extends Component
         $sale = null;
 
         $ok = $this->attempt(function () use ($service, $confirm, &$sale) {
+            auth()->user()->ensureWarehouse((int) $this->warehouse_id);
             $sale = $service->saveDraft($this->sale, [
                 'customer_id' => (int) $this->customer_id,
                 'warehouse_id' => (int) $this->warehouse_id,
@@ -203,7 +204,7 @@ class Form extends Component
     {
         return view('livewire.sales.form', [
             'customers' => Customer::orderBy('name')->get(['id', 'name', 'rfc', 'credit_days']),
-            'warehouses' => Warehouse::active()->orderBy('code')->get(),
+            'warehouses' => Warehouse::active()->availableTo(auth()->user())->orderBy('code')->get(),
         ])->title($this->sale ? 'Editar '.$this->sale->displayFolio() : 'Nueva venta');
     }
 }

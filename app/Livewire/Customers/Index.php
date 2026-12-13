@@ -46,7 +46,7 @@ class Index extends Component
 
     public function mount(): void
     {
-        $this->authorize('ventas.gestionar');
+        $this->authorize('ventas.ver');
     }
 
     public function updatedSearch(): void
@@ -102,7 +102,7 @@ class Index extends Component
     {
         $customers = Customer::query()
             ->addSelect(['balance' => Sale::query()
-                ->selectRaw('COALESCE(SUM(total - paid_total), 0)')
+                ->selectRaw('COALESCE(SUM(total - paid_total - credited_total), 0)')
                 ->whereColumn('customer_id', 'customers.id')
                 ->where('status', 'confirmada')])
             ->when($this->search, fn ($q) => $q->where(fn ($q) => $q

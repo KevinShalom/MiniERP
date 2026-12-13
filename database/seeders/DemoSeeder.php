@@ -7,12 +7,16 @@ use App\Models\Category;
 use App\Models\Customer;
 use App\Models\Product;
 use App\Models\ProductStock;
+use App\Models\PurchaseOrder;
 use App\Models\Sale;
 use App\Models\Supplier;
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Services\CashRegisterService;
 use App\Services\InventoryService;
+use App\Services\PayablesService;
 use App\Services\PurchaseService;
+use App\Services\ReturnService;
 use App\Services\SaleService;
 use App\Services\TransferService;
 use Illuminate\Database\Seeder;
@@ -117,6 +121,11 @@ class DemoSeeder extends Seeder
         $admin = $this->user('Administrador Demo', 'admin@minierp.test', 'admin');
         $seller = $this->user('Valeria Vendedora', 'vendedor@minierp.test', 'vendedor');
         $warehouse = $this->user('Alberto Almacén', 'almacen@minierp.test', 'almacen');
+        $cashier = $this->user('Carlos Cajero', 'cajero@minierp.test', 'cajero');
+        $cashier->warehouses()->attach($this->wh['MOS']);
+        $finance = $this->user('Fernanda Finanzas', 'finanzas@minierp.test', 'finanzas');
+        $this->user('Gerardo Gerente', 'gerente@minierp.test', 'gerente');
+        $this->user('Sofía Supervisora', 'sucursal@minierp.test', 'vendedor')->warehouses()->attach($this->wh['SUC']);
 
         $start = now()->subMonths(6)->startOfMonth();
 
@@ -181,6 +190,11 @@ class DemoSeeder extends Seeder
                 foreach (['SUC', 'MOS'] as $code) {
                     $this->restockStore($this->wh[$code], $date->copy()->setTime(8, 0), $warehouse);
                 }
+            }
+
+            // Las últimas dos semanas el mostrador cobra con el punto de venta (hoy la caja sigue abierta).
+            if (! $date->isSunday() && $date->gte(today()->subDays(13))) {
+                $this->posDay($date->copy(), $cashier, $products);
             }
 
             if (! $date->isSunday() && mt_rand(1, 100) <= 55) {
@@ -253,8 +267,144 @@ class DemoSeeder extends Seeder
             $inventory->adjustTo($taladro, 0, 'Conteo físico: equipo de exhibición dañado', $warehouse, $this->wh['SUC']);
         }
 
+        $this->createReturns($seller);
+        $this->paySuppliers($finance);
+
         // Las altas del catálogo ocurrieron antes de empezar a operar
         Activity::where('event', 'created')->update(['created_at' => $start->copy()->subDays(2)->setTime(10, 0)]);
+    }
+
+    /** Un turno de caja en el mostrador: apertura, tickets, quizá un retiro, y corte al cierre. */
+    private function posDay(Carbon $day, User $cashier, $products): void
+    {
+        $register = app(CashRegisterService::class);
+        $store = $this->wh['MOS'];
+        $isToday = $day->isToday();
+        $openAt = $day->copy()->setTime(9, 0);
+
+        if ($openAt->isFuture()) {
+            return;
+        }
+
+        $session = $register->open($cashier, $store, 500, $openAt);
+        $tickets = mt_rand(4, 8);
+        $hours = collect(range(1, $tickets))->map(fn () => $day->copy()->setTime(mt_rand(9, 17), mt_rand(30, 59)))->sort()->values();
+
+        foreach ($hours as $at) {
+            if ($at->isFuture()) {
+                break;
+            }
+
+            $available = $products->filter(fn (Product $p) => $p->fresh()->stockIn($store) >= 2)->values();
+            if ($available->isEmpty()) {
+                break;
+            }
+
+            $items = $available->random(min(mt_rand(1, 3), $available->count()))
+                ->map(fn (Product $p) => ['product_id' => $p->id, 'quantity' => (float) $p->price > 800 ? 1 : mt_rand(1, 2)])->values()->all();
+            $roll = mt_rand(1, 100);
+            $form = $roll <= 60 ? '01' : ($roll <= 85 ? '28' : ($roll <= 95 ? '04' : '03'));
+
+            $sale = $register->checkout($session, $items, $form, null, null, $cashier, $at);
+            if ($form === '01') {
+                // El cliente paga con un billete que cubre el total.
+                $bill = collect([50, 100, 200, 500, 1000])->first(fn ($b) => $b >= (float) $sale->total) ?? ceil((float) $sale->total / 500) * 500;
+                $received = mt_rand(1, 100) <= 25 ? (float) $sale->total : (float) $bill;
+                $sale->forceFill(['pos_received' => $received, 'pos_change' => round($received - (float) $sale->total, 2)])->saveQuietly();
+            }
+        }
+
+        $expected = $register->summary($session)['expected_cash'];
+        if ($expected > 2500 && ! $isToday) {
+            $session->movements()->make(['user_id' => $cashier->id, 'type' => 'retiro', 'amount' => 1500, 'reason' => 'Resguardo a caja fuerte'])
+                ->forceFill(['created_at' => $day->copy()->setTime(14, 5), 'updated_at' => $day->copy()->setTime(14, 5)])->save();
+        }
+
+        if ($isToday) {
+            return;
+        }
+
+        $expected = $register->summary($session)['expected_cash'];
+        // Casi siempre cuadra; de vez en cuando falta o sobra algo de cambio.
+        $roll = mt_rand(1, 100);
+        $difference = $roll <= 75 ? 0 : ($roll <= 90 ? -1 * mt_rand(1, 6) * 10 : mt_rand(1, 3) * 5);
+        $register->close($session, $expected + $difference, [], $difference < 0 ? 'Faltante por cambio mal entregado' : ($difference > 0 ? 'Sobrante sin identificar' : null), $cashier, $day->copy()->setTime(18, 30));
+    }
+
+    /**
+     * Algunas devoluciones de los últimos meses: piezas que regresan al almacén,
+     * una merma por producto dañado y reembolsos de ventas ya pagadas.
+     */
+    private function createReturns(User $seller): void
+    {
+        $returns = app(ReturnService::class);
+        $reasons = ['devolucion', 'devolucion', 'error', 'danado', 'devolucion', 'garantia', 'error'];
+
+        $candidates = Sale::confirmed()->with('items')
+            ->where('issued_at', '>=', today()->subDays(75))
+            ->whereHas('items', fn ($q) => $q->where('quantity', '>=', 2))
+            // De contado (se reembolsa) o a crédito aún sin abonos (baja el saldo), para que los REP cuadren.
+            ->where(fn ($q) => $q->where('payment_method', 'PUE')->orWhere('paid_total', 0))
+            ->inRandomOrder(7)->limit(count($reasons))->get();
+
+        // Se emiten en orden cronológico para que los folios NC sigan las fechas.
+        $planned = $candidates->values()->map(fn (Sale $sale, int $i) => [
+            'sale' => $sale,
+            'reason' => $reasons[$i],
+            'at' => Carbon::parse($sale->issued_at)->addDays(mt_rand(2, 8))->setTime(mt_rand(10, 17), mt_rand(0, 59))->min(now()->subHours(mt_rand(2, 30))),
+        ])->sortBy('at');
+
+        foreach ($planned as ['sale' => $sale, 'reason' => $reason, 'at' => $at]) {
+            $item = $sale->items->firstWhere('quantity', '>=', 2);
+
+            $returns->create($sale, [$item->id => ['quantity' => max(1, intdiv($item->quantity, 3)), 'restock' => $reason !== 'danado']],
+                $reason, mt_rand(0, 1) ? '01' : '03', $reason === 'danado' ? 'Llegó golpeado de fábrica' : null, $seller, $at);
+        }
+    }
+
+    /**
+     * Pagos a proveedores: casi todo lo vencido se pagó al vencer, unas cuantas
+     * facturas quedaron atrasadas o con abono parcial, y lo que vence después sigue pendiente.
+     */
+    private function paySuppliers(User $finance): void
+    {
+        $payables = app(PayablesService::class);
+
+        $orders = PurchaseOrder::withPayableBalance()->whereNotNull('due_date')->with('supplier')->orderBy('due_date')->get();
+        // Las dos facturas vencidas más recientes quedan atrasadas: una sin pagar y otra con abono.
+        $recentOverdue = $orders->filter(fn (PurchaseOrder $o) => $o->due_date->between(today()->subDays(45), today()->subDays(3)))->pluck('id')->reverse()->values();
+
+        $orders->each(function (PurchaseOrder $order) use ($payables, $finance, $recentOverdue) {
+            $invoice = 'F'.mt_rand(10, 99).'-'.mt_rand(1000, 9999);
+            $order->forceFill(['supplier_invoice' => $invoice])->saveQuietly();
+
+            $due = $order->due_date->copy()->setTime(12, 0);
+            $receivedAt = $due->copy()->subDays($order->supplier->payment_days);
+            $roll = mt_rand(1, 100);
+            $form = mt_rand(1, 100) <= 85 ? '03' : '02';
+            $ref = $form === '03' ? 'SPEI '.mt_rand(100000, 999999) : 'Cheque '.mt_rand(1000, 9999);
+
+            if ($order->id === $recentOverdue->get(0)) {
+                return;
+            }
+
+            if ($order->id === $recentOverdue->get(1)) {
+                $payables->registerPayment($order, round($order->payableBalance() / 2, 2), $form, $due, $ref, $finance);
+
+                return;
+            }
+
+            if ($due->lt(today()->subDays(3))) {
+                // Las facturas viejas ya se liquidaron; los atrasos son de las últimas semanas.
+                if ($roll <= 85 || $due->lt(today()->subDays(60))) {
+                    $payables->registerPayment($order, $order->payableBalance(), $form, $due->copy()->addDays(mt_rand(0, 2))->min(now()), $ref, $finance);
+                } elseif ($roll <= 95) {
+                    $payables->registerPayment($order, round($order->payableBalance() / 2, 2), $form, $due, $ref, $finance);
+                }
+            } elseif ($roll <= 20) {
+                $payables->registerPayment($order, round($order->payableBalance() * 0.4, 2), $form, $receivedAt->copy()->addDays(3)->min(now()), $ref.' (anticipo)', $finance);
+            }
+        });
     }
 
     private function createSale(Carbon $at, $customers, $products, PurchaseService $purchases, SaleService $service, User $seller, User $warehouse): void

@@ -10,7 +10,7 @@
 ![Livewire](https://img.shields.io/badge/Livewire-4-FB70A9?logo=livewire&logoColor=white)
 ![PHP](https://img.shields.io/badge/PHP-8.2%2B-777BB4?logo=php&logoColor=white)
 ![Tailwind](https://img.shields.io/badge/Tailwind-4-06B6D4?logo=tailwindcss&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-105%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-153%20passing-brightgreen)
 ![Larastan](https://img.shields.io/badge/Larastan-nivel%205-blueviolet)
 
 [Funcionalidades](#-funcionalidades) · [Capturas](#-recorrido-por-la-app) · [Arquitectura](#-arquitectura) · [Instalación](#-instalación-local) · [API](#-api-rest) · [Pruebas](#-pruebas)
@@ -31,12 +31,15 @@
 | 🏬 | **Multialmacén** | Bodegas, sucursales y mostradores con **existencias, mínimo y ubicación por almacén**. **Traspasos** borrador → en tránsito → recibido (con cancelación que regresa la mercancía). Ventas surten desde un almacén y compras se reciben en otro. Alertas de stock bajo por almacén. |
 | 🚚 | **Compras** | Proveedores y órdenes de compra: borrador → enviada (folio OC) → **recepción parcial o total**. Cada recepción entra al kardex y recalcula el costo. Botón para generar la OC con todos los productos en stock bajo. |
 | 🛒 | **Ventas** | Cotización en borrador → venta confirmada con **folio**. El stock se descuenta en una sola transacción: si un producto no alcanza, no se descuenta nada. Cancelar regresa el inventario. Buscador de productos con autocompletado, PDF de cotización y envío por correo. |
+| 🧮 | **Punto de venta** | Pantalla de mostrador: escanear o tocar productos, cobrar en efectivo (con cálculo de cambio), tarjeta o transferencia e **imprimir ticket de 80 mm**. Apertura de caja con fondo, entradas y retiros de efectivo y **corte de caja** con conteo de billetes y monedas, sobrante o faltante. Cada ticket es una venta real con folio, inventario y CFDI. |
+| ↩️ | **Devoluciones** | Devolución parcial de una venta: lo que está en buen estado regresa al almacén y lo dañado queda como merma. Genera una **nota de crédito CFDI 4.0 tipo E** relacionada con la factura (TipoRelacion 01), sellada y validada. El importe baja primero el saldo pendiente y el resto se reembolsa. Los reportes descuentan las devoluciones. |
 | 💰 | **Cobranza** | Pagos parciales o totales, saldo por cliente y **antigüedad de saldos** (por vencer, 1–30, 31–60, +60 días). Los días de crédito del cliente definen vencimiento y método PUE/PPD. |
-| 🧾 | **CFDI 4.0** | XML de la factura y del **complemento de pago REP 2.0**, **validados contra los XSD oficiales del SAT** y **sellados con el CSD de pruebas del SAT** (cadena original con el XSLT oficial + firma RSA-SHA256). Solo falta el timbre de un PAC para tener validez fiscal. |
+| 💳 | **Cuentas por pagar** | Lo recibido de cada orden de compra se vuelve deuda con el proveedor, con vencimiento según sus días de crédito. Pagos parciales o totales, factura del proveedor, antigüedad (vence en 7 días, por vencer, vencido) y saldo por proveedor. |
+| 🧾 | **CFDI 4.0** | XML de la factura (tipo I), de la **nota de crédito (tipo E)** y del **complemento de pago REP 2.0**, **validados contra los XSD oficiales del SAT** y **sellados con el CSD de pruebas del SAT** (cadena original con el XSLT oficial + firma RSA-SHA256). Solo falta el timbre de un PAC para tener validez fiscal. |
 | 📈 | **Reportes** | Ventas por mes, por cliente y **margen por producto** (con el costo real al momento de vender), inventario valorizado y compras por proveedor. Todo se **exporta a Excel** con formato. |
 | 🕵️ | **Bitácora** | Quién creó, editó, confirmó, canceló, cobró o recibió cada cosa y cuándo, con el antes y después de cada cambio. |
 | 📊 | **Dashboard** | Ventas del mes vs. mismo periodo anterior, cartera vencida, valor del inventario, ventas de 6 meses y productos más vendidos. |
-| 🔐 | **Roles** | `admin`, `vendedor` y `almacen` con Spatie Permission: el menú, los botones, las rutas y la API respetan el rol. |
+| 🔐 | **Roles y permisos** | 7 roles base (administrador, gerente, vendedor, cajero, almacén, finanzas y consulta) y **editor de roles** con matriz de permisos: cada módulo separa *ver* de *gestionar*. Permiso aparte para **ver costos y márgenes** (el vendedor ve precios, no costos, ni en pantalla ni en Excel) y **usuarios limitados a sus almacenes**. Menú, botones, rutas, acciones de Livewire y API respetan los permisos. |
 | 🔌 | **API REST** | Tokens con Sanctum para consultar productos, clientes y ventas, y para crear y confirmar ventas. |
 
 ---
@@ -100,6 +103,41 @@ Pensado para que cualquiera pruebe la demo sin escribir contraseñas. Un banner 
 <tr>
 <td><img src="docs/screenshots/09-venta-detalle.png" alt="Detalle de venta"><br><sub><b>Detalle</b> con descargas PDF/XML, envío por correo y el XML del complemento de pago de cada abono.</sub></td>
 <td><img src="docs/screenshots/07-ventas.png" alt="Listado de ventas"><br><sub><b>Listado</b> con filtros por estado, fechas, cliente y estado de cobranza.</sub></td>
+</tr>
+</table>
+
+### Punto de venta y corte de caja
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/40-punto-de-venta.png" alt="Punto de venta"><br><sub><b>Mostrador</b>: productos más vendidos del almacén, búsqueda o escaneo por SKU, efectivo con montos rápidos y cambio. Atajos F2 y F9.</sub></td>
+<td width="50%"><img src="docs/screenshots/41-cobro-cambio.png" alt="Venta cobrada"><br><sub><b>Venta cobrada</b>: cambio a entregar e impresión del ticket.</sub></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/46-corte-de-caja.png" alt="Corte de caja"><br><sub><b>Corte de caja</b>: conteo por denominación contra el efectivo esperado (fondo + ventas en efectivo + entradas − retiros − reembolsos).</sub></td>
+<td><img src="docs/screenshots/43-cortes-de-caja.png" alt="Historial de cortes"><br><sub><b>Historial de cortes</b> para el supervisor, con faltantes y sobrantes; el cajero solo ve los suyos.</sub></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/44-detalle-corte.png" alt="Detalle de un turno"><br><sub><b>Detalle del turno</b>: tickets, formas de pago, retiros y reembolsos.</sub></td>
+<td align="center"><img src="docs/screenshots/42-ticket.png" alt="Ticket" width="300"><br><sub><b>Ticket de 80 mm</b> listo para impresora térmica.</sub></td>
+</tr>
+</table>
+
+### Devoluciones y notas de crédito
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/37-devolucion.png" alt="Devolución"><br><sub><b>Devolución parcial</b>: piezas por partida, regreso al almacén o merma, y vista previa de cuánto baja el saldo y cuánto se reembolsa.</sub></td>
+<td width="50%"><img src="docs/screenshots/38-devoluciones.png" alt="Notas de crédito"><br><sub><b>Notas de crédito</b> con PDF y XML CFDI tipo E.</sub></td>
+</tr>
+</table>
+
+### Cuentas por pagar
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/35-cuentas-por-pagar.png" alt="Cuentas por pagar"><br><sub><b>Antigüedad</b> de lo que se debe a proveedores y saldo por proveedor (vencido en rojo).</sub></td>
+<td width="50%"><img src="docs/screenshots/36-pago-proveedor.png" alt="Pago a proveedor"><br><sub><b>Pago a proveedor</b> con referencia y factura del proveedor; no permite pagar más de lo recibido.</sub></td>
 </tr>
 </table>
 
@@ -181,12 +219,20 @@ Por cada abono a una venta PPD se genera el **complemento de pago (REP 2.0)**:
         …
 ```
 
-### Roles, validaciones y más
+### Roles, permisos y control de vista
 
 <table>
 <tr>
+<td width="50%"><img src="docs/screenshots/31-roles-permisos.png" alt="Roles y permisos"><br><sub><b>Matriz de permisos</b>: qué puede ver y hacer cada rol.</sub></td>
+<td width="50%"><img src="docs/screenshots/32-nuevo-rol.png" alt="Nuevo rol"><br><sub><b>Roles personalizados</b>: al marcar "gestionar" se marca también "ver". Se puede duplicar un rol como punto de partida.</sub></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/33-usuarios-almacenes.png" alt="Usuarios y almacenes"><br><sub><b>Usuarios por almacén</b>: el cajero solo opera el mostrador y la supervisora solo su sucursal.</sub></td>
+<td><img src="docs/screenshots/34-vendedor-sin-costos.png" alt="Vendedor sin costos"><br><sub><b>Vendedor</b>: ve precios y existencias, pero no costos ni márgenes.</sub></td>
+</tr>
+<tr>
 <td width="50%"><img src="docs/screenshots/14-rol-almacen.png" alt="Vista del rol almacén"><br><sub><b>Rol almacén</b>: inventario, compras y sus reportes; el dashboard oculta ventas y cobranza.</sub></td>
-<td width="50%"><img src="docs/screenshots/13-usuarios.png" alt="Usuarios y roles"><br><sub><b>Usuarios y roles</b>: el admin cambia roles y ve los permisos de cada uno.</sub></td>
+<td width="50%"><img src="docs/screenshots/45-dashboard-cajero.png" alt="Dashboard del cajero"><br><sub><b>Rol cajero</b>: solo caja, cortes y catálogo; el dashboard muestra su turno.</sub></td>
 </tr>
 <tr>
 <td><img src="docs/screenshots/12-cliente-validacion.png" alt="Validación de RFC"><br><sub><b>Validaciones en español</b>, incluido el formato del RFC.</sub></td>
@@ -207,11 +253,16 @@ app/
 │   ├── TransferService           Traspasos borrador → en tránsito → recibido / cancelado
 │   ├── SaleService               Borrador → confirmada → pagos / cancelación
 │   ├── PurchaseService           OC borrador → enviada → recepción parcial / total
-│   ├── CfdiXmlBuilder            Venta → XML CFDI 4.0
+│   ├── PayablesService           Pagos a proveedores sobre lo recibido
+│   ├── ReturnService             Devolución parcial → nota de crédito, regreso a almacén o merma
+│   ├── CashRegisterService       Apertura de caja, cobro en mostrador, retiros y corte
+│   ├── CfdiXmlBuilder            Venta → XML CFDI 4.0 tipo I
+│   ├── CreditNoteXmlBuilder      Nota de crédito → XML CFDI 4.0 tipo E
 │   ├── PaymentComplementBuilder  Pago → XML REP (Pagos 2.0)
 │   ├── Cfdi/CfdiSealer           Cadena original (XSLT del SAT) + sello RSA-SHA256 con el CSD
 │   ├── Cfdi/CfdiValidator        Validación contra los XSD oficiales del SAT
 │   └── AuditLog                  Eventos de negocio → bitácora (spatie/activitylog)
+├── Support/Permissions       ← Catálogo único de permisos, permisos implícitos y roles base
 ├── Reports/ReportQueries     ← Una sola fuente para la pantalla y el Excel
 ├── Livewire/                 ← Pantallas (componentes de clase) + ProductPicker reutilizable
 ├── Http/Controllers/Api/     ← API REST + Resources
@@ -228,6 +279,9 @@ app/
 - **Costo congelado al vender.** Cada partida guarda el costo promedio vigente al confirmar, así el margen histórico no cambia cuando entran compras nuevas.
 - **Reportes con una sola fuente.** `ReportQueries` alimenta la pantalla y la exportación a Excel: lo que ves es lo que descargas.
 - **CFDI verificable.** `CfdiValidator` valida contra los XSD del SAT, `CfdiSealer` genera la cadena original con el XSLT oficial y firma con el CSD; las pruebas comprueban que cualquier cambio al XML invalida el sello.
+- **Permisos en un solo lugar.** `Support\Permissions` define el catálogo, qué permiso implica otro y los roles base; el seeder, el editor de roles y las pruebas leen de ahí. Las restricciones por almacén se validan también en los servicios que llama la API.
+- **Una venta de mostrador es una venta normal.** El punto de venta llama a `SaleService` (folio, inventario, pago PUE) y solo agrega el turno de caja, así el corte cuadra con ventas, kardex y bitácora.
+- **La nota de crédito no reescribe la venta.** Guarda su propio importe, lo aplica primero al saldo (`credited_total`) y los reportes la restan en el mes en que se emite; el REP considera las notas previas al calcular el saldo anterior.
 - **Montos redondeados por partida**, como lo pide el SAT, para que `SubTotal + Impuestos = Total` en el XML.
 
 ### Modelo de datos
@@ -250,7 +304,13 @@ erDiagram
     sales ||--|{ sale_items : contiene
     sales ||--o{ payments : recibe
     sales ||--o{ stock_movements : genera
+    sales ||--o{ credit_notes : "devoluciones"
+    credit_notes ||--|{ credit_note_items : contiene
+    purchase_orders ||--o{ supplier_payments : "se paga"
+    cash_sessions ||--o{ sales : "tickets"
+    cash_sessions ||--o{ cash_movements : "entradas / retiros"
     users ||--o{ sales : registra
+    users }o--o{ warehouses : "opera en"
 
     products {
         string sku UK
@@ -311,6 +371,10 @@ Abre http://127.0.0.1:8000 y usa los botones de acceso demo, o entra con:
 | Administrador | `admin@minierp.test` | `password` |
 | Vendedor | `vendedor@minierp.test` | `password` |
 | Almacén | `almacen@minierp.test` | `password` |
+| Cajero (solo mostrador) | `cajero@minierp.test` | `password` |
+| Finanzas | `finanzas@minierp.test` | `password` |
+| Gerente | `gerente@minierp.test` | `password` |
+| Vendedora de sucursal (solo SUC) | `sucursal@minierp.test` | `password` |
 
 > Con `APP_DEMO=true` se muestran los accesos con un clic y `php artisan minierp:reset-demo` restaura los datos (se programa cada noche).
 
@@ -355,7 +419,7 @@ curl -X POST http://127.0.0.1:8000/api/sales \
 php artisan test
 ```
 
-**105 pruebas** cubren:
+**153 pruebas** cubren:
 
 - Kardex, costo promedio ponderado y ajustes por conteo
 - Flujo de ventas: totales con IVA, confirmación, **rollback por stock insuficiente**, cancelación y pagos que exceden el saldo
@@ -365,6 +429,10 @@ php artisan test
 - Seguridad: permisos en acciones de Livewire, cabeceras HTTP, límite de peticiones a la API y cuentas demo protegidas
 - Reportes (margen con costo congelado), exportación a Excel, cotización PDF y envío por correo
 - Permisos por rol en rutas, componentes Livewire, reportes y API; buscador de productos; bitácora
+- Roles y permisos: permisos implícitos, editor de roles (crear, duplicar, roles protegidos), costos ocultos en pantalla y en Excel, usuarios limitados a sus almacenes en Livewire y API
+- Cuentas por pagar: deuda sobre lo recibido, vencimiento, pagos parciales, no pagar de más
+- Devoluciones: regreso a almacén y merma, aplicación al saldo o reembolso, XML tipo E válido contra el XSD (también a público en general), REP con notas previas y reportes netos
+- Punto de venta: cobro con cambio, una caja por cajero, retiros, reembolsos en efectivo, corte con sobrante o faltante, tickets y permisos de supervisor
 
 En cada push GitHub Actions corre las pruebas, **Larastan nivel 5** y Laravel Pint. La imagen Docker se probó con MySQL 8.4.
 
@@ -382,7 +450,12 @@ Permisos validados en rutas y en cada acción de Livewire, consultas parametriza
 - [x] Bitácora de auditoría
 - [x] Sello digital con CSD y validación contra el XSD del SAT
 - [ ] Timbrado real con un PAC en modo sandbox
-- [ ] Devoluciones y notas de crédito (CFDI tipo E)
+- [x] Devoluciones y notas de crédito (CFDI tipo E)
+- [x] Cuentas por pagar
+- [x] Punto de venta con corte de caja
+- [x] Roles personalizados, permiso de costos y usuarios por almacén
+- [ ] Listas de precios y descuentos
+- [ ] Caja y bancos (flujo de efectivo)
 - [x] Multialmacén con traspasos y ubicaciones
 - [ ] Lotes, caducidades y escaneo de códigos de barras (WMS)
 

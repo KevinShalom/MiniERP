@@ -50,10 +50,10 @@ class Movements extends Component
 
     public function mount(): void
     {
-        $this->authorize('inventario.gestionar');
+        $this->authorize('inventario.ver');
 
         // Si llega desde el kardex con ?productId=, abre el formulario con ese producto.
-        $this->warehouseId = (string) Warehouse::default()->id;
+        $this->warehouseId = (string) auth()->user()->defaultWarehouse()->id;
 
         if ($id = request()->integer('productId')) {
             $this->productId = (string) $id;
@@ -74,7 +74,7 @@ class Movements extends Component
         $this->authorize('inventario.gestionar');
         $this->resetValidation();
         $this->reset(['productId', 'movementType', 'quantity', 'unitCost', 'notes']);
-        $this->warehouseId = $this->warehouse ?: (string) Warehouse::default()->id;
+        $this->warehouseId = $this->warehouse && auth()->user()->canUseWarehouse((int) $this->warehouse) ? $this->warehouse : (string) auth()->user()->defaultWarehouse()->id;
         $this->pickerKey++;
         $this->showForm = true;
     }
@@ -95,6 +95,12 @@ class Movements extends Component
         $warehouse = Warehouse::findOrFail($this->warehouseId);
         $user = auth()->user();
 
+        if (! auth()->user()->canUseWarehouse($warehouse)) {
+            $this->failure("No tienes acceso al almacén {$warehouse->label()}.");
+
+            return;
+        }
+
         $ok = $this->attempt(fn () => match ($this->movementType) {
             'entrada' => $inventory->entry($product, $this->quantity, $this->unitCost !== null && $this->unitCost !== '' ? (float) $this->unitCost : null, $this->notes, $user, $warehouse),
             'salida' => $inventory->exit($product, $this->quantity, $this->notes, $user, $warehouse),
@@ -111,6 +117,7 @@ class Movements extends Component
     public function render()
     {
         $movements = StockMovement::query()
+            ->when(($ids = auth()->user()->allowedWarehouseIds()) !== null, fn ($q) => $q->whereIn('warehouse_id', $ids))
             ->with(['product', 'user', 'warehouse'])
             ->when($this->type, fn ($q) => $q->where('type', $this->type))
             ->when($this->warehouse, fn ($q) => $q->where('warehouse_id', $this->warehouse))
@@ -123,6 +130,7 @@ class Movements extends Component
             'selected' => $this->productId ? Product::find($this->productId) : null,
             'selectedStock' => $this->productId && $this->warehouseId ? app(InventoryService::class)->stockOf(Product::findOrFail($this->productId), Warehouse::findOrFail($this->warehouseId)) : null,
             'warehouses' => Warehouse::active()->orderBy('code')->get(),
+            'myWarehouses' => Warehouse::active()->availableTo(auth()->user())->orderBy('code')->get(),
         ]);
     }
 }

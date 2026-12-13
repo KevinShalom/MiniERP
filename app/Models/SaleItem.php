@@ -8,13 +8,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class SaleItem extends Model
 {
     protected $fillable = [
-        'product_id', 'description', 'quantity', 'unit_price', 'unit_cost', 'tax_rate', 'subtotal', 'tax', 'total',
+        'product_id', 'description', 'quantity', 'returned_quantity', 'unit_price', 'unit_cost', 'tax_rate', 'subtotal', 'tax', 'total',
     ];
 
     protected function casts(): array
     {
         return [
             'quantity' => 'integer',
+            'returned_quantity' => 'integer',
             'unit_price' => 'decimal:2',
             'unit_cost' => 'decimal:2',
             'tax_rate' => 'decimal:4',
@@ -28,6 +29,12 @@ class SaleItem extends Model
     public function sale(): BelongsTo
     {
         return $this->belongsTo(Sale::class);
+    }
+
+    /** Piezas que aún se pueden devolver. */
+    public function returnable(): int
+    {
+        return max(0, $this->quantity - $this->returned_quantity);
     }
 
     /** @return BelongsTo<Product, $this> */

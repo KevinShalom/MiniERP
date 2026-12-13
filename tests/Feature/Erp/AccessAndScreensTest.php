@@ -44,7 +44,9 @@ class AccessAndScreensTest extends TestCase
         $this->actingAs($this->userWithRole('vendedor'));
 
         $this->get(route('sales.index'))->assertOk();
-        $this->get(route('movements.index'))->assertForbidden();
+        // Puede consultar existencias y movimientos, pero no registrar ajustes.
+        $this->get(route('movements.index'))->assertOk()->assertDontSee('Registrar movimiento');
+        $this->get(route('categories.index'))->assertForbidden();
         $this->get(route('users.index'))->assertForbidden();
     }
 

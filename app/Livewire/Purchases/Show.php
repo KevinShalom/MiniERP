@@ -3,6 +3,7 @@
 namespace App\Livewire\Purchases;
 
 use App\Livewire\Concerns\HasFlashMessages;
+use App\Livewire\Concerns\RegistersSupplierPayments;
 use App\Models\PurchaseOrder;
 use App\Services\PurchaseService;
 use Livewire\Attributes\Layout;
@@ -11,7 +12,7 @@ use Livewire\Component;
 #[Layout('components.layouts.app')]
 class Show extends Component
 {
-    use HasFlashMessages;
+    use HasFlashMessages, RegistersSupplierPayments;
 
     public PurchaseOrder $order;
 
@@ -22,7 +23,8 @@ class Show extends Component
 
     public function mount(PurchaseOrder $order): void
     {
-        $this->authorize('compras.gestionar');
+        $this->authorize('compras.ver');
+        abort_unless(auth()->user()->canUseWarehouse($order->warehouse_id), 403);
 
         $this->order = $order;
         $this->flashSuccess = session('purchase.success');
@@ -57,7 +59,10 @@ class Show extends Component
         $this->validate(['receive.*' => ['nullable', 'integer', 'min:0']], attributes: ['receive.*' => 'cantidad']);
 
         $ok = $this->attempt(
-            fn () => $service->receive($this->order, $this->receive, auth()->user()),
+            function () use ($service) {
+                auth()->user()->ensureWarehouse($this->order->warehouse_id);
+                $service->receive($this->order, $this->receive, auth()->user());
+            },
             'Mercancía recibida: el inventario y el costo promedio se actualizaron.'
         );
 
@@ -70,7 +75,7 @@ class Show extends Component
 
     public function render()
     {
-        $this->order->load(['supplier', 'user', 'warehouse', 'items.product', 'movements.user']);
+        $this->order->refresh()->load(['supplier', 'user', 'warehouse', 'items.product', 'movements.user', 'payments']);
 
         return view('livewire.purchases.show')->title($this->order->displayFolio());
     }

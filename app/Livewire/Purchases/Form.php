@@ -58,7 +58,7 @@ class Form extends Component
             ])->all();
         }
 
-        $this->warehouse_id ??= (string) Warehouse::default()->id;
+        $this->warehouse_id ??= (string) auth()->user()->defaultWarehouse()->id;
 
         if ($this->order) {
             return;
@@ -162,6 +162,7 @@ class Form extends Component
         $order = null;
 
         $ok = $this->attempt(function () use ($service, $place, &$order) {
+            auth()->user()->ensureWarehouse((int) $this->warehouse_id);
             $order = $service->saveDraft($this->order, [
                 'supplier_id' => (int) $this->supplier_id,
                 'warehouse_id' => (int) $this->warehouse_id,
@@ -186,7 +187,7 @@ class Form extends Component
     {
         return view('livewire.purchases.form', [
             'suppliers' => Supplier::orderBy('name')->get(['id', 'name', 'lead_time_days']),
-            'warehouses' => Warehouse::active()->orderBy('code')->get(),
+            'warehouses' => Warehouse::active()->availableTo(auth()->user())->orderBy('code')->get(),
         ])->title($this->order ? 'Editar '.$this->order->displayFolio() : 'Nueva orden de compra');
     }
 }

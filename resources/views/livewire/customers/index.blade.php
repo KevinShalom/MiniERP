@@ -2,7 +2,9 @@
 
 <div>
     <x-page-header title="Clientes" subtitle="Datos fiscales para facturar (CFDI 4.0) y condiciones de crédito">
+        @can('ventas.gestionar')
         <flux:button variant="primary" icon="plus" wire:click="create">Nuevo cliente</flux:button>
+        @endcan
     </x-page-header>
 
     <x-flash :success="$flashSuccess" :error="$flashError" />
@@ -32,7 +34,9 @@
                     <flux:table.cell>{{ $customer->credit_days ? $customer->credit_days.' días' : 'Contado' }}</flux:table.cell>
                     <flux:table.cell align="end" class="tabular-nums {{ $customer->balance > 0 ? 'text-red-600' : '' }}">{{ Money::format($customer->balance ?? 0) }}</flux:table.cell>
                     <flux:table.cell align="end">
+                        @can('ventas.gestionar')
                         <flux:button size="sm" variant="ghost" icon="pencil-square" wire:click="edit({{ $customer->id }})" />
+                        @endcan
                     </flux:table.cell>
                 </flux:table.row>
             @empty
@@ -43,6 +47,7 @@
         </flux:table.rows>
     </flux:table>
 
+    @can('ventas.gestionar')
     <flux:modal wire:model.self="showForm" class="w-full max-w-2xl">
         <form wire:submit="save" class="space-y-5">
             <flux:heading size="lg">{{ $editingId ? 'Editar cliente' : 'Nuevo cliente' }}</flux:heading>
@@ -74,4 +79,5 @@
             </div>
         </form>
     </flux:modal>
+    @endcan
 </div>

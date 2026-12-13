@@ -17,17 +17,25 @@
 
     <div class="mb-6 flex flex-wrap gap-2">
         @if ($order->isDraft())
+            @can('compras.gestionar')
             <flux:button icon="pencil-square" :href="route('purchases.edit', $order)" wire:navigate>Editar</flux:button>
+            @endcan
+            @can('compras.gestionar')
             <flux:button variant="primary" icon="paper-airplane" wire:click="place">Enviar al proveedor</flux:button>
+            @endcan
         @endif
         @if ($order->status->canReceive())
+            @can('compras.gestionar')
             <flux:button variant="primary" icon="inbox-arrow-down" wire:click="openReceive">Recibir mercancía</flux:button>
+            @endcan
         @endif
         @if (! $order->isDraft() && $order->status !== PurchaseStatus::Cancelada)
             <flux:button icon="document-arrow-down" :href="route('purchases.pdf', $order)" target="_blank">PDF</flux:button>
         @endif
         @if (in_array($order->status, [PurchaseStatus::Borrador, PurchaseStatus::Ordenada], true))
+            @can('compras.gestionar')
             <flux:button variant="ghost" icon="x-circle" class="ml-auto !text-red-600" wire:click="cancel" wire:confirm="¿Cancelar esta orden de compra?">Cancelar orden</flux:button>
+            @endcan
         @endif
     </div>
 
@@ -95,6 +103,41 @@
         </div>
 
         <div class="space-y-4">
+            @if ((float) $order->payable_total > 0)
+                @php $ps = $order->paymentStatus(); @endphp
+                <div class="rounded-xl border border-zinc-200/80 bg-white p-5 text-sm shadow-xs dark:border-zinc-700 dark:bg-zinc-900">
+                    <div class="mb-3 flex items-center justify-between">
+                        <flux:heading>Cuenta por pagar</flux:heading>
+                        <flux:badge size="sm" :color="match ($ps) { 'pagada' => 'green', 'parcial' => 'amber', default => ($order->isPayableOverdue() ? 'red' : 'zinc') }">
+                            {{ match ($ps) { 'pagada' => 'Pagada', 'parcial' => 'Pago parcial', default => ($order->isPayableOverdue() ? 'Vencida' : 'Pendiente') } }}
+                        </flux:badge>
+                    </div>
+                    <dl class="space-y-1">
+                        <div class="flex justify-between"><dt class="text-zinc-500">Recibido (con IVA)</dt><dd class="tabular-nums">{{ Money::format($order->payable_total) }}</dd></div>
+                        <div class="flex justify-between text-emerald-600"><dt>Pagado</dt><dd class="tabular-nums">{{ Money::format($order->paid_total) }}</dd></div>
+                        <div class="flex justify-between border-t border-zinc-200 pt-1 font-semibold dark:border-zinc-700"><dt>Saldo</dt><dd class="tabular-nums">{{ Money::format($order->payableBalance()) }}</dd></div>
+                        <div class="flex justify-between text-zinc-500"><dt>Vence</dt><dd @class(['text-red-600 font-medium' => $order->isPayableOverdue()])>{{ $order->due_date?->format('d/m/Y') ?? '—' }}</dd></div>
+                        @if ($order->supplier_invoice)
+                            <div class="flex justify-between text-zinc-500"><dt>Factura proveedor</dt><dd class="font-mono">{{ $order->supplier_invoice }}</dd></div>
+                        @endif
+                    </dl>
+                    @if ($order->payments->isNotEmpty())
+                        <ul class="mt-3 space-y-1 border-t border-zinc-100 pt-3 text-xs text-zinc-500 dark:border-zinc-800">
+                            @foreach ($order->payments as $p)
+                                <li class="flex justify-between gap-2">
+                                    <span>{{ $p->paid_at->format('d/m/Y') }} · {{ config('sat.formas_pago.'.$p->payment_form) }}{{ $p->reference ? ' · '.$p->reference : '' }}</span>
+                                    <span class="tabular-nums text-zinc-700 dark:text-zinc-300">{{ Money::format($p->amount) }}</span>
+                                </li>
+                            @endforeach
+                        </ul>
+                    @endif
+                    @can('pagos.gestionar')
+                        @if ($order->payableBalance() > 0)
+                            <flux:button class="mt-4 w-full" variant="primary" icon="banknotes" wire:click="openSupplierPayment({{ $order->id }})">Registrar pago</flux:button>
+                        @endif
+                    @endcan
+                </div>
+            @endif
             <div class="rounded-xl border border-zinc-200/80 bg-white shadow-xs p-5 text-sm dark:border-zinc-700 dark:bg-zinc-900">
                 <flux:heading class="mb-3">Proveedor</flux:heading>
                 <div class="font-medium">{{ $order->supplier->name }}</div>
@@ -150,4 +193,8 @@
             </div>
         </form>
     </flux:modal>
+
+    @can('pagos.gestionar')
+        @include('livewire.partials.supplier-payment-modal')
+    @endcan
 </div>

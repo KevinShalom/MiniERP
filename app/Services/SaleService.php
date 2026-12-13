@@ -142,6 +142,10 @@ class SaleService
                 throw new BusinessRuleException('No se puede cancelar una venta con pagos registrados.');
             }
 
+            if ($sale->creditNotes()->exists()) {
+                throw new BusinessRuleException('No se puede cancelar: la venta tiene notas de crédito. Registra una devolución por lo que falte.');
+            }
+
             if ($sale->status === SaleStatus::Confirmada) {
                 foreach ($sale->items as $item) {
                     $this->inventory->move(

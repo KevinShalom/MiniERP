@@ -7,20 +7,23 @@
         @endcan
     </x-page-header>
 
-    <div @class(['grid gap-4 sm:grid-cols-2', 'xl:grid-cols-4' => auth()->user()->can('ventas.gestionar')])>
-        @can('ventas.gestionar')
-        <x-stat-card label="Ventas del mes" :value="Money::format($salesThisMonth)" icon="arrow-trending-up"
-            :tone="$growth === null ? 'zinc' : ($growth >= 0 ? 'green' : 'red')"
-            :hint="$growth === null ? 'Sin ventas el mes anterior' : (($growth >= 0 ? '+' : '').number_format($growth, 1).'% vs mismo periodo del mes anterior')" />
-        <x-stat-card label="Cuentas por cobrar" :value="Money::format($receivableTotal)" icon="banknotes" tone="red"
-            :hint="'Vencido: '.Money::format($overdueTotal)" />
-        @endcan
-        <x-stat-card label="Valor del inventario (costo)" :value="Money::format($inventoryValue)" icon="cube" tone="blue"
-            :hint="$byWarehouse->map(fn ($w) => $w['code'].' '.Money::format($w['value']))->join(' · ')" />
-        <x-stat-card label="Alertas de stock bajo" :value="$lowStockCount" icon="exclamation-triangle" tone="amber" hint="Producto + almacén en o bajo su mínimo" />
+    @php
+        $cols = match (count($cards)) { 1 => 'sm:max-w-sm', 2 => 'sm:grid-cols-2', 3 => 'sm:grid-cols-2 xl:grid-cols-3', 4 => 'sm:grid-cols-2 xl:grid-cols-4', default => 'sm:grid-cols-2 xl:grid-cols-5' };
+    @endphp
+    <div class="grid gap-4 {{ $cols }}">
+        @foreach ($cards as $card)
+            @if (! empty($card['href']))
+                <a href="{{ $card['href'] }}" wire:navigate class="block transition hover:-translate-y-0.5">
+                    <x-stat-card :label="$card['label']" :value="$card['value']" :icon="$card['icon']" :tone="$card['tone']" :hint="$card['hint'] ?? null" />
+                </a>
+            @else
+                <x-stat-card :label="$card['label']" :value="$card['value']" :icon="$card['icon']" :tone="$card['tone']" :hint="$card['hint'] ?? null" />
+            @endif
+        @endforeach
     </div>
 
     <div class="mt-6 grid gap-4 lg:grid-cols-3">
+        @can('ventas.ver')
         <div class="rounded-xl border border-zinc-200/80 bg-white shadow-xs p-5 lg:col-span-2 dark:border-zinc-700 dark:bg-zinc-900">
             <flux:heading>Ventas de los últimos 6 meses</flux:heading>
             <div class="mt-6 flex items-end gap-3">
@@ -38,7 +41,9 @@
             </div>
         </div>
 
-        <div class="rounded-xl border border-zinc-200/80 bg-white shadow-xs p-5 dark:border-zinc-700 dark:bg-zinc-900">
+        @endcan
+
+        <div @class(['rounded-xl border border-zinc-200/80 bg-white shadow-xs p-5 dark:border-zinc-700 dark:bg-zinc-900', 'lg:col-span-3' => ! auth()->user()->can('ventas.ver')])>
             <div class="flex items-center justify-between">
                 <flux:heading>Stock bajo</flux:heading>
                 <div class="flex items-center gap-3">
@@ -87,14 +92,14 @@
             </ul>
         </div>
 
-        @can('ventas.gestionar')
+        @can('ventas.ver')
         <div class="rounded-xl border border-zinc-200/80 bg-white shadow-xs p-5 dark:border-zinc-700 dark:bg-zinc-900">
             <flux:heading>Últimas ventas</flux:heading>
             <ul class="mt-4 divide-y divide-zinc-100 dark:divide-zinc-800">
                 @forelse ($recentSales as $sale)
                     <li class="flex items-center justify-between py-2 text-sm">
                         <div class="min-w-0">
-                            @can('ventas.gestionar')
+                            @can('ventas.ver')
                                 <flux:link :href="route('sales.show', $sale)" wire:navigate class="font-medium">{{ $sale->displayFolio() }}</flux:link>
                             @else
                                 <span class="font-medium">{{ $sale->displayFolio() }}</span>

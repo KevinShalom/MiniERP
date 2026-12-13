@@ -1,10 +1,12 @@
 <?php
 
+use App\Models\CreditNote;
 use App\Models\Sale;
 use App\Models\User;
 use App\Services\Cfdi\CfdiSealer;
 use App\Services\Cfdi\CfdiValidator;
 use App\Services\CfdiXmlBuilder;
+use App\Services\CreditNoteXmlBuilder;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -41,16 +43,20 @@ Artisan::command('minierp:reset-demo', function () {
 // En la demo pública, los datos se restauran cada noche.
 Schedule::command('minierp:reset-demo')->dailyAt('03:00')->when(fn () => config('app.demo'));
 
-Artisan::command('minierp:validar-cfdi {folio : Folio de la venta, por ejemplo V-000012}', function (string $folio) {
-    $sale = Sale::where('folio', $folio)->first();
+Artisan::command('minierp:validar-cfdi {folio : Folio de una venta (V-000012) o nota de crédito (NC-000003)}', function (string $folio) {
+    $document = str_starts_with(strtoupper($folio), 'NC-')
+        ? CreditNote::where('folio', strtoupper($folio))->first()
+        : Sale::where('folio', strtoupper($folio))->first();
 
-    if (! $sale) {
-        $this->error("No existe la venta {$folio}.");
+    if (! $document) {
+        $this->error("No existe el documento {$folio}.");
 
         return 1;
     }
 
-    $xml = app(CfdiXmlBuilder::class)->build($sale);
+    $xml = $document instanceof CreditNote
+        ? app(CreditNoteXmlBuilder::class)->build($document)
+        : app(CfdiXmlBuilder::class)->build($document);
     $errors = app(CfdiValidator::class)->validate($xml);
     $sealed = CfdiSealer::isAvailable() && app(CfdiSealer::class)->verify($xml);
 
@@ -62,4 +68,4 @@ Artisan::command('minierp:validar-cfdi {folio : Folio de la venta, por ejemplo V
     $this->line('Timbre fiscal (PAC): <comment>no aplica, el sistema no está conectado a un PAC</comment>');
 
     return $errors === [] ? 0 : 1;
-})->purpose('Valida el XML de una venta contra el XSD del SAT y verifica su sello');
+})->purpose('Valida el XML de una venta o nota de crédito contra el XSD del SAT y verifica su sello');

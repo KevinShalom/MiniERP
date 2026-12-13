@@ -17,7 +17,8 @@ class Show extends Component
 
     public function mount(Transfer $transfer): void
     {
-        $this->authorize('inventario.gestionar');
+        $this->authorize('inventario.ver');
+        abort_unless(auth()->user()->canUseWarehouse($transfer->from_warehouse_id) || auth()->user()->canUseWarehouse($transfer->to_warehouse_id), 403);
         $this->transfer = $transfer;
         $this->flashSuccess = session('transfer.success');
     }
@@ -25,21 +26,30 @@ class Show extends Component
     public function send(TransferService $service): void
     {
         $this->authorize('inventario.gestionar');
-        $this->attempt(fn () => $service->send($this->transfer, auth()->user()), 'Traspaso enviado: la mercancía salió del origen.');
+        $this->attempt(function () use ($service) {
+            auth()->user()->ensureWarehouse($this->transfer->from_warehouse_id);
+            $service->send($this->transfer, auth()->user());
+        }, 'Traspaso enviado: la mercancía salió del origen.');
         $this->transfer->refresh();
     }
 
     public function receive(TransferService $service): void
     {
         $this->authorize('inventario.gestionar');
-        $this->attempt(fn () => $service->receive($this->transfer, auth()->user()), 'Traspaso recibido: la mercancía ya está en el destino.');
+        $this->attempt(function () use ($service) {
+            auth()->user()->ensureWarehouse($this->transfer->to_warehouse_id);
+            $service->receive($this->transfer, auth()->user());
+        }, 'Traspaso recibido: la mercancía ya está en el destino.');
         $this->transfer->refresh();
     }
 
     public function cancel(TransferService $service): void
     {
         $this->authorize('inventario.gestionar');
-        $this->attempt(fn () => $service->cancel($this->transfer, auth()->user()), 'Traspaso cancelado.');
+        $this->attempt(function () use ($service) {
+            auth()->user()->ensureWarehouse($this->transfer->from_warehouse_id);
+            $service->cancel($this->transfer, auth()->user());
+        }, 'Traspaso cancelado.');
         $this->transfer->refresh();
     }
 

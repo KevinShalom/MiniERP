@@ -3,8 +3,10 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Exceptions\BusinessRuleException;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Str;
@@ -54,6 +56,65 @@ class User extends Authenticatable // implements MustVerifyEmail
     public function isDemoAccount(): bool
     {
         return config('app.demo') && str_ends_with($this->email, '@minierp.test');
+    }
+
+    /**
+     * Almacenes donde puede operar. Si no tiene ninguno asignado, opera en todos.
+     *
+     * @return BelongsToMany<Warehouse, $this>
+     */
+    public function warehouses(): BelongsToMany
+    {
+        return $this->belongsToMany(Warehouse::class, 'user_warehouse');
+    }
+
+    /**
+     * IDs de almacenes permitidos, o null si puede operar en todos.
+     *
+     * @return list<int>|null
+     */
+    public function allowedWarehouseIds(): ?array
+    {
+        if ($this->hasRole('admin')) {
+            return null;
+        }
+
+        $ids = $this->relationLoaded('warehouses')
+            ? $this->warehouses->pluck('id')
+            : $this->warehouses()->pluck('warehouses.id');
+
+        return $ids->isEmpty() ? null : $ids->map(fn ($id) => (int) $id)->values()->all();
+    }
+
+    public function canUseWarehouse(Warehouse|int|null $warehouse): bool
+    {
+        if ($warehouse === null) {
+            return true;
+        }
+
+        $allowed = $this->allowedWarehouseIds();
+
+        return $allowed === null || in_array($warehouse instanceof Warehouse ? $warehouse->id : $warehouse, $allowed, true);
+    }
+
+    /** Lanza un error de negocio si el usuario no puede operar en ese almacén. */
+    public function ensureWarehouse(Warehouse|int|null $warehouse): void
+    {
+        if (! $this->canUseWarehouse($warehouse)) {
+            $model = $warehouse instanceof Warehouse ? $warehouse : Warehouse::find($warehouse);
+
+            throw new BusinessRuleException('No tienes acceso al almacén '.($model?->label() ?? '#'.$warehouse).'.');
+        }
+    }
+
+    /** Almacén con el que arranca sus formularios: el predeterminado si puede usarlo, si no el primero suyo. */
+    public function defaultWarehouse(): Warehouse
+    {
+        $default = Warehouse::default();
+
+        return $this->canUseWarehouse($default)
+            ? $default
+            : Warehouse::query()->availableTo($this)->orderBy('code')->firstOrFail();
     }
 
     /**

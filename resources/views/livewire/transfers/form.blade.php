@@ -11,7 +11,7 @@
     <form wire:submit="save" class="space-y-6">
         <div class="grid items-end gap-4 rounded-xl border border-zinc-200/80 bg-white p-5 shadow-xs md:grid-cols-[1fr_auto_1fr] dark:border-zinc-700 dark:bg-zinc-900">
             <flux:select wire:model.live="from_warehouse_id" label="Origen">
-                @foreach ($warehouses as $w)
+                @foreach ($originWarehouses as $w)
                     <flux:select.option :value="$w->id">{{ $w->label() }}</flux:select.option>
                 @endforeach
             </flux:select>

@@ -31,6 +31,11 @@ class Kardex extends Component
 
     public ?string $location = null;
 
+    public function mount(): void
+    {
+        $this->authorize('productos.ver');
+    }
+
     public function updatedWarehouse(): void
     {
         $this->resetPage();
@@ -56,6 +61,13 @@ class Kardex extends Component
             'min_stock' => ['nullable', 'integer', 'min:0'],
             'location' => ['nullable', 'string', 'max:40'],
         ], attributes: ['min_stock' => 'stock mínimo', 'location' => 'ubicación']);
+
+        if (! auth()->user()->canUseWarehouse((int) $data['stockWarehouseId'])) {
+            $this->failure('No tienes acceso a ese almacén.');
+            $this->showStockForm = false;
+
+            return;
+        }
 
         ProductStock::updateOrCreate(
             ['product_id' => $this->product->id, 'warehouse_id' => $data['stockWarehouseId']],

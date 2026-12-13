@@ -32,8 +32,9 @@ class Show extends Component
 
     public function mount(Sale $sale): void
     {
-        $this->authorize('ventas.gestionar');
+        $this->authorize('ventas.ver');
 
+        abort_unless(auth()->user()->canUseWarehouse($sale->warehouse_id), 403);
         $this->sale = $sale;
         $this->flashSuccess = session('sale.success');
     }
@@ -41,14 +42,20 @@ class Show extends Component
     public function confirm(SaleService $service): void
     {
         $this->authorize('ventas.gestionar');
-        $this->attempt(fn () => $service->confirm($this->sale, auth()->user()), 'Venta confirmada: se descontó el inventario.');
+        $this->attempt(function () use ($service) {
+            auth()->user()->ensureWarehouse($this->sale->warehouse_id);
+            $service->confirm($this->sale, auth()->user());
+        }, 'Venta confirmada: se descontó el inventario.');
         $this->sale->refresh();
     }
 
     public function cancel(SaleService $service): void
     {
         $this->authorize('ventas.gestionar');
-        $this->attempt(fn () => $service->cancel($this->sale, auth()->user()), 'Venta cancelada.');
+        $this->attempt(function () use ($service) {
+            auth()->user()->ensureWarehouse($this->sale->warehouse_id);
+            $service->cancel($this->sale, auth()->user());
+        }, 'Venta cancelada.');
         $this->sale->refresh();
     }
 
@@ -72,7 +79,7 @@ class Show extends Component
 
     public function openPayment(): void
     {
-        $this->authorize('ventas.gestionar');
+        $this->authorize('cobranza.gestionar');
         $this->resetValidation();
         $this->amount = number_format($this->sale->balance(), 2, '.', '');
         $this->payment_form = '03';
@@ -83,7 +90,7 @@ class Show extends Component
 
     public function registerPayment(SaleService $service): void
     {
-        $this->authorize('ventas.gestionar');
+        $this->authorize('cobranza.gestionar');
         $this->validate([
             'amount' => ['required', 'numeric', 'gt:0'],
             'payment_form' => ['required', Rule::in(array_diff(array_keys(config('sat.formas_pago')), ['99']))],
@@ -109,7 +116,7 @@ class Show extends Component
 
     public function render()
     {
-        $this->sale->load(['customer', 'user', 'warehouse', 'items.product', 'payments.user']);
+        $this->sale->load(['customer', 'user', 'warehouse', 'items.product', 'payments.user', 'creditNotes.items']);
 
         return view('livewire.sales.show')->title($this->sale->displayFolio());
     }

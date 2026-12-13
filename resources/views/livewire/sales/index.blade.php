@@ -2,7 +2,9 @@
 
 <div>
     <x-page-header title="Ventas" subtitle="Cotizaciones en borrador, ventas confirmadas y canceladas">
+        @can('ventas.gestionar')
         <flux:button variant="primary" icon="plus" :href="route('sales.create')" wire:navigate>Nueva venta</flux:button>
+        @endcan
     </x-page-header>
 
     <div class="mb-4 flex flex-wrap items-end gap-3">

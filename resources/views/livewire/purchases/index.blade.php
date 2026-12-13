@@ -3,7 +3,9 @@
 <div>
     <x-page-header title="Compras" subtitle="Órdenes de compra a proveedores y su recepción en almacén">
         <flux:button :href="route('suppliers.index')" icon="building-storefront" wire:navigate>Proveedores</flux:button>
+        @can('compras.gestionar')
         <flux:button variant="primary" icon="plus" :href="route('purchases.create')" wire:navigate>Nueva orden</flux:button>
+        @endcan
     </x-page-header>
 
     <div class="mb-6 grid gap-4 sm:grid-cols-3">

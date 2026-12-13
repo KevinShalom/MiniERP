@@ -2,7 +2,9 @@
 
 <div>
     <x-page-header title="Movimientos de inventario" subtitle="Entradas, salidas y ajustes por conteo físico en cada almacén (kardex general)">
+        @can('inventario.gestionar')
         <flux:button variant="primary" icon="plus" wire:click="create">Registrar movimiento</flux:button>
+        @endcan
     </x-page-header>
 
     <x-flash :success="$flashSuccess" :error="$flashError" />
@@ -53,9 +55,9 @@
                     <flux:table.cell align="end" class="tabular-nums {{ $m->quantity > 0 ? 'text-emerald-600' : 'text-red-600' }}">{{ $m->quantity > 0 ? '+' : '' }}{{ $m->quantity }}</flux:table.cell>
                     <flux:table.cell align="end" class="tabular-nums">{{ $m->stock_after }}</flux:table.cell>
                     <flux:table.cell class="max-w-xs truncate">
-                        @if ($m->sale_id && auth()->user()->can('ventas.gestionar'))
+                        @if ($m->sale_id && auth()->user()->can('ventas.ver'))
                             <flux:link :href="route('sales.show', $m->sale_id)" wire:navigate>{{ $m->notes }}</flux:link>
-                        @elseif ($m->purchase_order_id && auth()->user()->can('compras.gestionar'))
+                        @elseif ($m->purchase_order_id && auth()->user()->can('compras.ver'))
                             <flux:link :href="route('purchases.show', $m->purchase_order_id)" wire:navigate>{{ $m->notes }}</flux:link>
                         @else
                             {{ $m->notes ?? '—' }}
@@ -71,12 +73,13 @@
         </flux:table.rows>
     </flux:table>
 
+    @can('inventario.gestionar')
     <flux:modal wire:model.self="showForm" class="w-full max-w-lg">
         <form wire:submit="save" class="space-y-5">
             <flux:heading size="lg">Registrar movimiento</flux:heading>
 
             <flux:select wire:model.live="warehouseId" label="Almacén">
-                @foreach ($warehouses as $w)
+                @foreach ($myWarehouses as $w)
                     <flux:select.option :value="$w->id">{{ $w->label() }}</flux:select.option>
                 @endforeach
             </flux:select>
@@ -97,7 +100,7 @@
                 <flux:input wire:model="quantity" type="number" min="0"
                     :label="$movementType === 'ajuste' ? 'Conteo físico' : 'Cantidad'"
                     :description="$movementType === 'ajuste' && $selected ? 'Stock en sistema en este almacén: '.$selectedStock : null" />
-                @if ($movementType === 'entrada')
+                @if ($movementType === 'entrada' && auth()->user()->can('costos.ver'))
                     <flux:input wire:model="unitCost" type="number" step="0.01" min="0" label="Costo unitario"
                         :placeholder="$selected ? (string) $selected->cost : ''" description="Recalcula el costo promedio." />
                 @endif
@@ -111,4 +114,5 @@
             </div>
         </form>
     </flux:modal>
+    @endcan
 </div>

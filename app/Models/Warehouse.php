@@ -39,6 +39,18 @@ class Warehouse extends Model
         return $query->where('is_active', true);
     }
 
+    /**
+     * Almacenes en los que el usuario puede operar.
+     *
+     * @param  Builder<Warehouse>  $query
+     */
+    public function scopeAvailableTo(Builder $query, User $user): Builder
+    {
+        $ids = $user->allowedWarehouseIds();
+
+        return $ids === null ? $query : $query->whereIn('warehouses.id', $ids);
+    }
+
     public function label(): string
     {
         return $this->code.' · '.$this->name;

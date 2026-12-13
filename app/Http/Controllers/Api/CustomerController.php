@@ -11,7 +11,7 @@ class CustomerController extends Controller
 {
     public function index(Request $request)
     {
-        abort_unless($request->user()->can('ventas.gestionar'), 403);
+        abort_unless($request->user()->can('ventas.ver'), 403);
 
         return CustomerResource::collection(
             Customer::query()

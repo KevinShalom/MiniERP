@@ -105,7 +105,7 @@ class PurchaseService
     public function receive(PurchaseOrder $order, array $quantities, ?User $user = null, ?Carbon $at = null): PurchaseOrder
     {
         return DB::transaction(function () use ($order, $quantities, $user, $at) {
-            $order = PurchaseOrder::lockForUpdate()->with(['items.product', 'warehouse'])->findOrFail($order->id);
+            $order = PurchaseOrder::lockForUpdate()->with(['items.product', 'warehouse', 'supplier'])->findOrFail($order->id);
 
             if (! $order->status->canReceive()) {
                 throw new BusinessRuleException('Solo se reciben órdenes enviadas al proveedor.');
@@ -147,6 +147,14 @@ class PurchaseService
             $complete = $order->items->every(fn ($i) => $i->fresh()->pending() === 0);
             $order->status = $complete ? PurchaseStatus::Recibida : PurchaseStatus::Parcial;
             $order->received_at = $complete ? ($at ?? now()) : null;
+            // Lo recibido se vuelve deuda con el proveedor; el plazo corre desde la primera recepción.
+            // Mismo redondeo por partida que el total de la orden, para que al recibir todo coincidan.
+            $order->payable_total = round($order->items->sum(function ($i) {
+                $line = round($i->fresh()->received_quantity * (float) $i->unit_cost, 2);
+
+                return $line + round($line * (float) $i->tax_rate, 2);
+            }), 2);
+            $order->due_date ??= ($at ?? now())->copy()->addDays($order->supplier->payment_days);
             $order->save();
 
             AuditLog::record($order, 'recibida', "Recepción de {$received} piezas en {$order->folio}".($complete ? ' (completa)' : ' (parcial)'), $user, at: $at);

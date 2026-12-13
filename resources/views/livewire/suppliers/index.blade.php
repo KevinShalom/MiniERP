@@ -2,7 +2,9 @@
 
 <div>
     <x-page-header title="Proveedores" subtitle="A quién le compras, en cuántos días entrega y con cuánto crédito">
+        @can('compras.gestionar')
         <flux:button variant="primary" icon="plus" wire:click="create">Nuevo proveedor</flux:button>
+        @endcan
     </x-page-header>
 
     <x-flash :success="$flashSuccess" :error="$flashError" />
@@ -19,6 +21,7 @@
             <flux:table.column>Crédito</flux:table.column>
             <flux:table.column align="end">OC abiertas</flux:table.column>
             <flux:table.column align="end">Comprado</flux:table.column>
+            <flux:table.column align="end">Saldo por pagar</flux:table.column>
             <flux:table.column></flux:table.column>
         </flux:table.columns>
         <flux:table.rows>
@@ -39,18 +42,22 @@
                         @endif
                     </flux:table.cell>
                     <flux:table.cell align="end" class="tabular-nums">{{ Money::format($supplier->purchased) }}</flux:table.cell>
+                    <flux:table.cell align="end" @class(['tabular-nums', 'font-medium text-red-600' => $supplier->balance > 0.005, 'text-zinc-400' => $supplier->balance <= 0.005])>{{ Money::format($supplier->balance) }}</flux:table.cell>
                     <flux:table.cell align="end">
+                        @can('compras.gestionar')
                         <flux:button size="sm" variant="ghost" icon="pencil-square" wire:click="edit({{ $supplier->id }})" />
+                        @endcan
                     </flux:table.cell>
                 </flux:table.row>
             @empty
                 <flux:table.row>
-                    <flux:table.cell colspan="7" class="py-10 text-center text-zinc-500">No hay proveedores.</flux:table.cell>
+                    <flux:table.cell colspan="8" class="py-10 text-center text-zinc-500">No hay proveedores.</flux:table.cell>
                 </flux:table.row>
             @endforelse
         </flux:table.rows>
     </flux:table>
 
+    @can('compras.gestionar')
     <flux:modal wire:model.self="showForm" class="w-full max-w-2xl">
         <form wire:submit="save" class="space-y-5">
             <flux:heading size="lg">{{ $editingId ? 'Editar proveedor' : 'Nuevo proveedor' }}</flux:heading>
@@ -69,4 +76,5 @@
             </div>
         </form>
     </flux:modal>
+    @endcan
 </div>

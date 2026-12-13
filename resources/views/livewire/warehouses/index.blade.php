@@ -3,7 +3,9 @@
 <div>
     <x-page-header title="Almacenes" subtitle="Dónde está tu mercancía: bodegas, sucursales y mostradores">
         <flux:button icon="arrows-right-left" :href="route('transfers.index')" wire:navigate>Traspasos</flux:button>
+        @can('inventario.gestionar')
         <flux:button variant="primary" icon="plus" wire:click="create">Nuevo almacén</flux:button>
+        @endcan
     </x-page-header>
 
     <x-flash :success="$flashSuccess" :error="$flashError" />
@@ -24,7 +26,9 @@
                     <div class="flex items-center gap-1">
                         @if ($w->is_default)<flux:badge size="sm" color="sky">Predeterminado</flux:badge>@endif
                         @unless ($w->is_active)<flux:badge size="sm">Inactivo</flux:badge>@endunless
+                        @can('inventario.gestionar')
                         <flux:button size="sm" variant="ghost" icon="pencil-square" wire:click="edit({{ $w->id }})" />
+                        @endcan
                     </div>
                 </div>
 
@@ -52,6 +56,7 @@
         @endforeach
     </div>
 
+    @can('inventario.gestionar')
     <flux:modal wire:model.self="showForm" class="w-full max-w-lg">
         <form wire:submit="save" class="space-y-5">
             <flux:heading size="lg">{{ $editingId ? 'Editar almacén' : 'Nuevo almacén' }}</flux:heading>
@@ -68,4 +73,5 @@
             </div>
         </form>
     </flux:modal>
+    @endcan
 </div>

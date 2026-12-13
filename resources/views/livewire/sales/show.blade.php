@@ -17,27 +17,42 @@
 
     <div class="mb-6 flex flex-wrap gap-2">
         @if ($sale->isDraft())
+            @can('ventas.gestionar')
             <flux:button icon="pencil-square" :href="route('sales.edit', $sale)" wire:navigate>Editar</flux:button>
+            @endcan
             <flux:button icon="document-arrow-down" :href="route('sales.pdf', $sale)" target="_blank">Cotización PDF</flux:button>
+            @can('ventas.gestionar')
             <flux:button variant="primary" icon="check" wire:click="confirm" wire:confirm="Se descontará el inventario y se asignará folio. ¿Confirmar venta?">Confirmar venta</flux:button>
+            @endcan
         @endif
 
         @if ($sale->status === SaleStatus::Confirmada)
             @if ($sale->balance() > 0)
+                @can('cobranza.gestionar')
                 <flux:button variant="primary" icon="banknotes" wire:click="openPayment">Registrar pago</flux:button>
+                @endcan
             @endif
             <flux:button icon="document-arrow-down" :href="route('sales.pdf', $sale)" target="_blank">PDF</flux:button>
             <flux:button icon="code-bracket" :href="route('sales.xml', $sale)">XML CFDI 4.0</flux:button>
+            @can('devoluciones.gestionar')
+                @if ($sale->hasReturnableItems())
+                    <flux:button icon="arrow-uturn-left" :href="route('returns.create', $sale)" wire:navigate>Devolución</flux:button>
+                @endif
+            @endcan
         @endif
 
         @if ($sale->status !== SaleStatus::Cancelada)
+            @can('ventas.gestionar')
             <flux:button icon="envelope" wire:click="sendByEmail" :disabled="! $sale->customer->email"
                 :title="$sale->customer->email ? 'Enviar a '.$sale->customer->email : 'El cliente no tiene correo'">Enviar por correo</flux:button>
+            @endcan
         @endif
 
-        @if ($sale->status !== SaleStatus::Cancelada && (float) $sale->paid_total == 0)
+        @if ($sale->status !== SaleStatus::Cancelada && (float) $sale->paid_total == 0 && $sale->creditNotes->isEmpty())
+            @can('ventas.gestionar')
             <flux:button variant="ghost" icon="x-circle" class="ml-auto !text-red-600" wire:click="cancel"
                 wire:confirm="{{ $sale->isDraft() ? '¿Cancelar este borrador?' : 'Se regresará el inventario. ¿Cancelar la venta?' }}">Cancelar venta</flux:button>
+            @endcan
         @endif
     </div>
 
@@ -65,7 +80,12 @@
                                 <div class="font-medium">{{ $item->description }}</div>
                                 <div class="font-mono text-xs text-zinc-500">{{ $item->product->sku }}</div>
                             </flux:table.cell>
-                            <flux:table.cell align="end" class="tabular-nums">{{ $item->quantity }}</flux:table.cell>
+                            <flux:table.cell align="end" class="tabular-nums">
+                                {{ $item->quantity }}
+                                @if ($item->returned_quantity > 0)
+                                    <div class="text-xs text-amber-600">−{{ $item->returned_quantity }} devueltas</div>
+                                @endif
+                            </flux:table.cell>
                             <flux:table.cell align="end" class="tabular-nums">{{ Money::format($item->unit_price) }}</flux:table.cell>
                             <flux:table.cell align="end" class="tabular-nums">{{ Money::format($item->tax) }}</flux:table.cell>
                             <flux:table.cell align="end" class="tabular-nums">{{ Money::format($item->subtotal) }}</flux:table.cell>
@@ -81,6 +101,9 @@
                     <div class="flex justify-between border-t border-zinc-200 pt-1 text-base font-semibold dark:border-zinc-700"><dt>Total</dt><dd class="tabular-nums">{{ Money::format($sale->total) }}</dd></div>
                     @if ($sale->status === SaleStatus::Confirmada)
                         <div class="flex justify-between text-emerald-600"><dt>Pagado</dt><dd class="tabular-nums">{{ Money::format($sale->paid_total) }}</dd></div>
+                        @if ($sale->creditNotes->isNotEmpty())
+                            <div class="flex justify-between text-amber-600"><dt>Notas de crédito</dt><dd class="tabular-nums">{{ Money::format($sale->credited_total) }}</dd></div>
+                        @endif
                         <div class="flex justify-between font-semibold {{ $sale->balance() > 0 ? 'text-red-600' : '' }}"><dt>Saldo</dt><dd class="tabular-nums">{{ Money::format($sale->balance()) }}</dd></div>
                     @endif
                 </dl>
@@ -117,6 +140,49 @@
                                     <flux:table.cell colspan="5" class="py-6 text-center text-zinc-500">Sin pagos registrados.</flux:table.cell>
                                 </flux:table.row>
                             @endforelse
+                        </flux:table.rows>
+                    </flux:table>
+                </div>
+            @endif
+
+            @if ($sale->creditNotes->isNotEmpty())
+                <div>
+                    <flux:heading class="mb-3">Devoluciones y notas de crédito</flux:heading>
+                    <flux:table>
+                        <flux:table.columns>
+                            <flux:table.column>Nota</flux:table.column>
+                            <flux:table.column>Motivo</flux:table.column>
+                            <flux:table.column>Productos</flux:table.column>
+                            <flux:table.column align="end">Total</flux:table.column>
+                            <flux:table.column align="end">Documentos</flux:table.column>
+                        </flux:table.columns>
+                        <flux:table.rows>
+                            @foreach ($sale->creditNotes as $note)
+                                <flux:table.row :key="'nc-'.$note->id">
+                                    <flux:table.cell>
+                                        <div class="font-medium">{{ $note->folio }}</div>
+                                        <div class="text-xs text-zinc-500">{{ $note->issued_at->format('d/m/Y') }}</div>
+                                    </flux:table.cell>
+                                    <flux:table.cell>{{ $note->reasonLabel() }}</flux:table.cell>
+                                    <flux:table.cell class="text-xs text-zinc-600 dark:text-zinc-400">
+                                        @foreach ($note->items as $ni)
+                                            <div>{{ $ni->quantity }} × {{ $ni->description }} @unless ($ni->restock)<flux:badge size="sm" color="red">merma</flux:badge>@endunless</div>
+                                        @endforeach
+                                    </flux:table.cell>
+                                    <flux:table.cell align="end">
+                                        <div class="tabular-nums font-medium">{{ Money::format($note->total) }}</div>
+                                        @if ((float) $note->refunded_total > 0)
+                                            <div class="text-xs text-amber-600">Reembolso {{ Money::format($note->refunded_total) }}</div>
+                                        @endif
+                                    </flux:table.cell>
+                                    <flux:table.cell align="end">
+                                        <div class="flex justify-end gap-1">
+                                            <flux:button size="xs" icon="document-arrow-down" :href="route('returns.pdf', $note)" target="_blank">PDF</flux:button>
+                                            <flux:button size="xs" icon="code-bracket" :href="route('returns.xml', $note)">XML</flux:button>
+                                        </div>
+                                    </flux:table.cell>
+                                </flux:table.row>
+                            @endforeach
                         </flux:table.rows>
                     </flux:table>
                 </div>

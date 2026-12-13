@@ -45,11 +45,13 @@
         @switch($tab)
             @case('ventas')
                 @php $sub = $rows->sum('subtotal'); $cost = $rows->sum('cost'); $max = max($rows->max('subtotal') ?? 0, 1); @endphp
-                <div class="mb-6 grid gap-4 sm:grid-cols-4">
-                    <x-stat-card label="Ventas (con IVA)" :value="Money::format($rows->sum('total'))" :hint="$rows->sum('count').' ventas'" />
-                    <x-stat-card label="Venta neta" :value="Money::format($sub)" />
-                    <x-stat-card label="Margen bruto" :value="Money::format($sub - $cost)" tone="green" :hint="'Costo: '.Money::format($cost)" />
-                    <x-stat-card label="Margen %" :value="number_format($sub > 0 ? ($sub - $cost) / $sub * 100 : 0, 1).'%'" tone="blue" />
+                <div @class(['mb-6 grid gap-4', 'sm:grid-cols-4' => $showCosts, 'sm:grid-cols-2' => ! $showCosts])>
+                    <x-stat-card label="Ventas netas (con IVA)" :value="Money::format($rows->sum('total'))" :hint="$rows->sum('count').' ventas'.($rows->sum('returns') > 0 ? ' · devoluciones −'.Money::format($rows->sum('returns')) : '')" />
+                    <x-stat-card label="Venta sin IVA" :value="Money::format($sub)" />
+                    @if ($showCosts)
+                        <x-stat-card label="Margen bruto" :value="Money::format($sub - $cost)" tone="green" :hint="'Costo: '.Money::format($cost)" />
+                        <x-stat-card label="Margen %" :value="number_format($sub > 0 ? ($sub - $cost) / $sub * 100 : 0, 1).'%'" tone="blue" />
+                    @endif
                 </div>
                 @if ($rows->isNotEmpty())
                     <div class="mb-6 rounded-xl border border-zinc-200/80 bg-white shadow-xs p-5 dark:border-zinc-700 dark:bg-zinc-900">
@@ -58,7 +60,9 @@
                                 <div class="flex flex-1 flex-col items-center gap-1">
                                     <div class="flex h-40 w-full items-end justify-center gap-1">
                                         <div class="w-1/2 rounded-t bg-sky-500" style="height: {{ max($r['subtotal'] / $max * 100, 2) }}%" title="Venta {{ Money::format($r['subtotal']) }}"></div>
-                                        <div class="w-1/2 rounded-t bg-emerald-500" style="height: {{ max($r['margin'] / $max * 100, 1) }}%" title="Margen {{ Money::format($r['margin']) }}"></div>
+                                        @if ($showCosts)
+                                            <div class="w-1/2 rounded-t bg-emerald-500" style="height: {{ max($r['margin'] / $max * 100, 1) }}%" title="Margen {{ Money::format($r['margin']) }}"></div>
+                                        @endif
                                     </div>
                                     <span class="text-xs text-zinc-500">{{ \Illuminate\Support\Str::of($r['label'])->before(' ')->substr(0, 3) }}</span>
                                 </div>
@@ -66,7 +70,9 @@
                         </div>
                         <div class="mt-3 flex gap-4 text-xs text-zinc-500">
                             <span class="flex items-center gap-1"><span class="size-2 rounded-sm bg-sky-500"></span>Venta neta</span>
-                            <span class="flex items-center gap-1"><span class="size-2 rounded-sm bg-emerald-500"></span>Margen bruto</span>
+                            @if ($showCosts)
+                                <span class="flex items-center gap-1"><span class="size-2 rounded-sm bg-emerald-500"></span>Margen bruto</span>
+                            @endif
                         </div>
                     </div>
                 @endif
@@ -76,9 +82,12 @@
                         <flux:table.column align="end">Ventas</flux:table.column>
                         <flux:table.column align="end">Venta neta</flux:table.column>
                         <flux:table.column align="end">Total</flux:table.column>
-                        <flux:table.column align="end">Costo</flux:table.column>
-                        <flux:table.column align="end">Margen</flux:table.column>
-                        <flux:table.column align="end">Margen %</flux:table.column>
+                        <flux:table.column align="end">Devoluciones</flux:table.column>
+                        @if ($showCosts)
+                            <flux:table.column align="end">Costo</flux:table.column>
+                            <flux:table.column align="end">Margen</flux:table.column>
+                            <flux:table.column align="end">Margen %</flux:table.column>
+                        @endif
                         <flux:table.column align="end">Ticket prom.</flux:table.column>
                     </flux:table.columns>
                     <flux:table.rows>
@@ -88,9 +97,12 @@
                                 <flux:table.cell align="end">{{ $r['count'] }}</flux:table.cell>
                                 <flux:table.cell align="end" class="tabular-nums">{{ Money::format($r['subtotal']) }}</flux:table.cell>
                                 <flux:table.cell align="end" class="tabular-nums">{{ Money::format($r['total']) }}</flux:table.cell>
-                                <flux:table.cell align="end" class="tabular-nums">{{ Money::format($r['cost']) }}</flux:table.cell>
-                                <flux:table.cell align="end" class="tabular-nums text-emerald-600">{{ Money::format($r['margin']) }}</flux:table.cell>
-                                <flux:table.cell align="end">{{ number_format($r['margin_pct'], 1) }}%</flux:table.cell>
+                                <flux:table.cell align="end" @class(['tabular-nums', 'text-amber-600' => $r['returns'] > 0, 'text-zinc-400' => $r['returns'] == 0])>{{ $r['returns'] > 0 ? '−'.Money::format($r['returns']) : '—' }}</flux:table.cell>
+                                @if ($showCosts)
+                                    <flux:table.cell align="end" class="tabular-nums">{{ Money::format($r['cost']) }}</flux:table.cell>
+                                    <flux:table.cell align="end" class="tabular-nums text-emerald-600">{{ Money::format($r['margin']) }}</flux:table.cell>
+                                    <flux:table.cell align="end">{{ number_format($r['margin_pct'], 1) }}%</flux:table.cell>
+                                @endif
                                 <flux:table.cell align="end" class="tabular-nums">{{ Money::format($r['avg_ticket']) }}</flux:table.cell>
                             </flux:table.row>
                         @empty
@@ -143,9 +155,11 @@
                         <flux:table.column>Categoría</flux:table.column>
                         <flux:table.column align="end">Piezas</flux:table.column>
                         <flux:table.column align="end">Venta</flux:table.column>
-                        <flux:table.column align="end">Costo</flux:table.column>
-                        <flux:table.column align="end">Margen</flux:table.column>
-                        <flux:table.column align="end">Margen %</flux:table.column>
+                        @if ($showCosts)
+                            <flux:table.column align="end">Costo</flux:table.column>
+                            <flux:table.column align="end">Margen</flux:table.column>
+                            <flux:table.column align="end">Margen %</flux:table.column>
+                        @endif
                     </flux:table.columns>
                     <flux:table.rows>
                         @forelse ($rows as $r)
@@ -155,11 +169,13 @@
                                 <flux:table.cell>{{ $r['category'] }}</flux:table.cell>
                                 <flux:table.cell align="end">{{ $r['qty'] }}</flux:table.cell>
                                 <flux:table.cell align="end" class="tabular-nums">{{ Money::format($r['revenue']) }}</flux:table.cell>
-                                <flux:table.cell align="end" class="tabular-nums">{{ Money::format($r['cost']) }}</flux:table.cell>
-                                <flux:table.cell align="end" class="tabular-nums text-emerald-600">{{ Money::format($r['margin']) }}</flux:table.cell>
-                                <flux:table.cell align="end">
-                                    <flux:badge size="sm" :color="$r['margin_pct'] >= 35 ? 'green' : ($r['margin_pct'] >= 25 ? 'amber' : 'red')">{{ number_format($r['margin_pct'], 1) }}%</flux:badge>
-                                </flux:table.cell>
+                                @if ($showCosts)
+                                    <flux:table.cell align="end" class="tabular-nums">{{ Money::format($r['cost']) }}</flux:table.cell>
+                                    <flux:table.cell align="end" class="tabular-nums text-emerald-600">{{ Money::format($r['margin']) }}</flux:table.cell>
+                                    <flux:table.cell align="end">
+                                        <flux:badge size="sm" :color="$r['margin_pct'] >= 35 ? 'green' : ($r['margin_pct'] >= 25 ? 'amber' : 'red')">{{ number_format($r['margin_pct'], 1) }}%</flux:badge>
+                                    </flux:table.cell>
+                                @endif
                             </flux:table.row>
                         @empty
                             <flux:table.row><flux:table.cell colspan="8" class="py-10 text-center text-zinc-500">Sin ventas en el periodo.</flux:table.cell></flux:table.row>

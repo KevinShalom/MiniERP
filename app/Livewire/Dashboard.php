@@ -4,9 +4,12 @@ namespace App\Livewire;
 
 use App\Models\Product;
 use App\Models\ProductStock;
+use App\Models\PurchaseOrder;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Reports\ReportQueries;
+use App\Services\CashRegisterService;
+use App\Support\Money;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Layout;
@@ -29,7 +32,7 @@ class Dashboard extends Component
         $salesPrevMonth = $this->salesBetween($prevStart, $prevEnd);
         $growth = $salesPrevMonth > 0 ? (($salesThisMonth - $salesPrevMonth) / $salesPrevMonth) * 100 : null;
 
-        $receivables = Sale::withBalance()->get(['total', 'paid_total', 'due_date', 'status']);
+        $receivables = Sale::withBalance()->get(['total', 'paid_total', 'credited_total', 'due_date', 'status']);
 
         // Ventas de los últimos 6 meses (una consulta por mes para que funcione igual en SQLite y MySQL).
         $chart = collect(range(5, 0))->map(function (int $back) use ($now) {
@@ -51,20 +54,55 @@ class Dashboard extends Component
             ->limit(5)
             ->get();
 
+        $user = auth()->user();
+        $receivableTotal = $receivables->sum(fn (Sale $s) => $s->balance());
+        $overdueTotal = $receivables->filter(fn (Sale $s) => $s->due_date->isPast())->sum(fn (Sale $s) => $s->balance());
+        $byWarehouse = ReportQueries::forRange(null, null)->valuationByWarehouse();
+        $lowStockCount = ProductStock::query()->low()->count();
+
+        // Tarjetas según lo que el rol puede ver.
+        $cards = [];
+        $register = app(CashRegisterService::class);
+        $session = $user->can('pos.usar') ? $register->currentFor($user) : null;
+        // La tarjeta de caja se muestra a quien cobra en mostrador, o a cualquiera con su caja abierta.
+        if ($session || ($user->can('pos.usar') && ! $user->can('ventas.ver'))) {
+            $summary = $session ? $register->summary($session) : null;
+            $cards[] = ['label' => 'Mi caja', 'value' => $summary ? Money::format($summary['sales_total']) : 'Cerrada', 'icon' => 'calculator',
+                'tone' => $session ? 'green' : 'zinc',
+                'hint' => $summary ? $summary['sales_count'].' tickets · efectivo '.Money::format($summary['expected_cash']) : 'Ábrela para empezar a cobrar', 'href' => route('pos.index')];
+        }
+        if ($user->can('ventas.ver')) {
+            $cards[] = ['label' => 'Ventas del mes', 'value' => Money::format($salesThisMonth), 'icon' => 'arrow-trending-up',
+                'tone' => $growth === null ? 'zinc' : ($growth >= 0 ? 'green' : 'red'),
+                'hint' => $growth === null ? 'Sin ventas el mes anterior' : (($growth >= 0 ? '+' : '').number_format($growth, 1).'% vs mismo periodo del mes anterior'),
+                'href' => route('sales.index')];
+            $cards[] = ['label' => 'Cuentas por cobrar', 'value' => Money::format($receivableTotal), 'icon' => 'banknotes', 'tone' => 'red',
+                'hint' => 'Vencido: '.Money::format($overdueTotal), 'href' => route('receivables.index')];
+        }
+        if ($user->can('compras.ver')) {
+            $payables = PurchaseOrder::withPayableBalance()->get(['payable_total', 'paid_total', 'due_date']);
+            $cards[] = ['label' => 'Cuentas por pagar', 'value' => Money::format($payables->sum(fn (PurchaseOrder $o) => $o->payableBalance())), 'icon' => 'credit-card', 'tone' => 'amber',
+                'hint' => 'Vencido: '.Money::format($payables->filter(fn (PurchaseOrder $o) => $o->isPayableOverdue())->sum(fn (PurchaseOrder $o) => $o->payableBalance())), 'href' => route('payables.index')];
+        }
+        if ($user->can('costos.ver')) {
+            $cards[] = ['label' => 'Valor del inventario (costo)', 'value' => Money::format((float) Product::active()->sum(DB::raw('stock * cost'))), 'icon' => 'cube', 'tone' => 'blue',
+                'hint' => $byWarehouse->map(fn ($w) => $w['code'].' '.Money::format($w['value']))->join(' · ')];
+        }
+        $cards[] = ['label' => 'Alertas de stock bajo', 'value' => (string) $lowStockCount, 'icon' => 'exclamation-triangle', 'tone' => 'amber',
+            'hint' => 'Producto + almacén en o bajo su mínimo', 'href' => $user->can('productos.ver') ? route('products.index', ['lowStock' => 1]) : null];
+
         return view('livewire.dashboard', [
+            'cards' => $cards,
             'salesThisMonth' => $salesThisMonth,
             'growth' => $growth,
-            'receivableTotal' => $receivables->sum(fn (Sale $s) => $s->balance()),
-            'overdueTotal' => $receivables->filter(fn (Sale $s) => $s->due_date->isPast())->sum(fn (Sale $s) => $s->balance()),
-            'inventoryValue' => (float) Product::active()->sum(DB::raw('stock * cost')),
             // Alertas por almacén: un producto puede sobrar en la bodega y faltar en la sucursal.
-            'lowStockCount' => ProductStock::query()->low()->count(),
+            'lowStockCount' => $lowStockCount,
             'lowStock' => ProductStock::query()->low()->with(['product', 'warehouse'])->orderBy('product_stocks.stock')->limit(6)->get(),
             'chart' => $chart,
             'chartMax' => max($chart->max('total'), 1),
             'topProducts' => $topProducts,
             'recentSales' => Sale::with('customer')->latest('id')->limit(5)->get(),
-            'byWarehouse' => ReportQueries::forRange(null, null)->valuationByWarehouse(),
+
         ]);
     }
 

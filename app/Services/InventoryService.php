@@ -97,7 +97,7 @@ class InventoryService
             $newTotal = $locked->stock + $delta;
 
             // Costo promedio ponderado en entradas con costo (sobre el total de todos los almacenes).
-            if (in_array($type, [MovementType::Entrada, MovementType::Compra], true) && $unitCost !== null && $newTotal > 0) {
+            if (in_array($type, [MovementType::Entrada, MovementType::Compra, MovementType::Devolucion], true) && $unitCost !== null && $newTotal > 0) {
                 $locked->cost = round((($locked->stock * (float) $locked->cost) + ($delta * $unitCost)) / $newTotal, 2);
             }
 

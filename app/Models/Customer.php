@@ -20,6 +20,18 @@ class Customer extends Model
     /** RFC genérico del SAT para ventas a público en general. */
     public const RFC_PUBLICO_GENERAL = 'XAXX010101000';
 
+    /** Cliente genérico del mostrador; se crea si no existe. */
+    public static function publicoGeneral(): self
+    {
+        return static::firstOrCreate(['rfc' => self::RFC_PUBLICO_GENERAL], [
+            'name' => 'Público en general',
+            'tax_regime' => '616',
+            'cfdi_use' => 'S01',
+            'zip_code' => config('minierp.emisor.lugar_expedicion'),
+            'credit_days' => 0,
+        ]);
+    }
+
     protected $fillable = [
         'name', 'rfc', 'email', 'phone', 'tax_regime', 'zip_code', 'cfdi_use', 'credit_days',
     ];

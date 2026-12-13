@@ -1,7 +1,9 @@
 <div>
     <x-page-header title="Traspasos" subtitle="Movimiento de mercancía entre almacenes: sale del origen, viaja y entra al destino">
         <flux:button icon="building-office-2" :href="route('warehouses.index')" wire:navigate>Almacenes</flux:button>
+        @can('inventario.gestionar')
         <flux:button variant="primary" icon="plus" :href="route('transfers.create')" wire:navigate>Nuevo traspaso</flux:button>
+        @endcan
     </x-page-header>
 
     @if ($inTransit)

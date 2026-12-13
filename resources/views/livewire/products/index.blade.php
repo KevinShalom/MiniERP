@@ -40,7 +40,7 @@
             <flux:table.column>SKU</flux:table.column>
             <flux:table.column>Producto</flux:table.column>
             <flux:table.column>Categoría</flux:table.column>
-            <flux:table.column align="end">Costo</flux:table.column>
+            @can('costos.ver')<flux:table.column align="end">Costo</flux:table.column>@endcan
             <flux:table.column align="end">Precio</flux:table.column>
             <flux:table.column align="end">{{ $selectedWarehouse ? 'Stock en '.$selectedWarehouse->code : 'Stock total' }}</flux:table.column>
             <flux:table.column>Estado</flux:table.column>
@@ -55,7 +55,7 @@
                         <div class="text-xs text-zinc-500">SAT {{ $product->sat_product_key }} · {{ config('sat.unidades.'.$product->sat_unit_key) }}</div>
                     </flux:table.cell>
                     <flux:table.cell>{{ $product->category?->name ?? '—' }}</flux:table.cell>
-                    <flux:table.cell align="end" class="tabular-nums">{{ Money::format($product->cost) }}</flux:table.cell>
+                    @can('costos.ver')<flux:table.cell align="end" class="tabular-nums">{{ Money::format($product->cost) }}</flux:table.cell>@endcan
                     <flux:table.cell align="end" class="tabular-nums">{{ Money::format($product->price) }}</flux:table.cell>
                     <flux:table.cell align="end">
                         @if ($selectedWarehouse)
@@ -117,7 +117,9 @@
                         <flux:select.option :value="$key">{{ $key }} · {{ $label }}</flux:select.option>
                     @endforeach
                 </flux:select>
+                @can('costos.ver')
                 <flux:input wire:model="cost" label="Costo" type="number" step="0.01" min="0" icon="currency-dollar" />
+                @endcan
                 <flux:input wire:model="price" label="Precio de venta (sin IVA)" type="number" step="0.01" min="0" icon="currency-dollar" />
                 <flux:select wire:model="tax_rate" label="IVA">
                     <flux:select.option value="0.16">16%</flux:select.option>
@@ -129,7 +131,7 @@
                     <flux:input wire:model="initial_stock" label="Inventario inicial" type="number" min="0"
                         description="Se registra como entrada en el kardex." />
                     <flux:select wire:model="initial_warehouse_id" label="Almacén del inventario inicial">
-                        @foreach ($warehouses as $w)
+                        @foreach ($myWarehouses as $w)
                             <flux:select.option :value="$w->id">{{ $w->label() }}</flux:select.option>
                         @endforeach
                     </flux:select>

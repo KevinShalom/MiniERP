@@ -3,6 +3,7 @@
 namespace App\Reports;
 
 use App\Enums\PurchaseStatus;
+use App\Models\CreditNote;
 use App\Models\Product;
 use App\Models\ProductStock;
 use App\Models\PurchaseOrder;
@@ -34,24 +35,39 @@ class ReportQueries
         return Sale::confirmed()->whereBetween('issued_at', [$this->from, $this->to]);
     }
 
-    /** Ventas agrupadas por mes, con costo y margen. */
+    /** Notas de crédito del periodo: las devoluciones restan venta y costo en el mes en que se emiten. */
+    private function creditNotes(): Collection
+    {
+        return CreditNote::with('items:id,credit_note_id,product_id,quantity,unit_cost,subtotal')
+            ->whereBetween('issued_at', [$this->from, $this->to])
+            ->get(['id', 'issued_at', 'subtotal', 'tax', 'total']);
+    }
+
+    /** Ventas netas de devoluciones agrupadas por mes, con costo y margen. */
     public function salesByMonth(): Collection
     {
-        $sales = $this->confirmedSales()->with('items:id,sale_id,quantity,unit_cost')->get(['id', 'issued_at', 'subtotal', 'tax', 'total']);
+        $sales = $this->confirmedSales()->with('items:id,sale_id,quantity,unit_cost')->get(['id', 'issued_at', 'subtotal', 'tax', 'total'])
+            ->groupBy(fn (Sale $s) => $s->issued_at->format('Y-m'));
+        $returns = $this->creditNotes()->groupBy(fn (CreditNote $n) => $n->issued_at->format('Y-m'));
 
-        return $sales->groupBy(fn (Sale $s) => $s->issued_at->format('Y-m'))
-            ->sortKeys()
-            ->map(function ($group, $month) {
-                $subtotal = (float) $group->sum('subtotal');
-                $cost = (float) $group->sum(fn ($s) => $s->items->sum(fn ($i) => $i->quantity * (float) $i->unit_cost));
+        return $sales->keys()->merge($returns->keys())->unique()->sort()->values()
+            ->map(function (string $month) use ($sales, $returns) {
+                $group = $sales->get($month, collect());
+                $back = $returns->get($month, collect());
+                $returned = (float) $back->sum('total');
+                $subtotal = (float) $group->sum('subtotal') - (float) $back->sum('subtotal');
+                $total = (float) $group->sum('total') - $returned;
+                $cost = (float) $group->sum(fn ($s) => $s->items->sum(fn ($i) => $i->quantity * (float) $i->unit_cost))
+                    - (float) $back->sum(fn ($n) => $n->items->sum(fn ($i) => $i->quantity * (float) $i->unit_cost));
 
                 return [
                     'month' => $month,
                     'label' => ucfirst(Carbon::createFromFormat('Y-m', $month)->translatedFormat('F Y')),
                     'count' => $group->count(),
                     'subtotal' => $subtotal,
-                    'tax' => (float) $group->sum('tax'),
-                    'total' => (float) $group->sum('total'),
+                    'tax' => (float) $group->sum('tax') - (float) $back->sum('tax'),
+                    'total' => $total,
+                    'returns' => $returned,
                     'cost' => $cost,
                     'margin' => $subtotal - $cost,
                     'margin_pct' => $subtotal > 0 ? ($subtotal - $cost) / $subtotal * 100 : 0,
@@ -69,7 +85,7 @@ class ReportQueries
                 DB::raw('COUNT(sales.id) as count'),
                 DB::raw('SUM(sales.total) as total'),
                 DB::raw('SUM(sales.paid_total) as paid'),
-                DB::raw('SUM(sales.total - sales.paid_total) as balance'))
+                DB::raw('SUM(sales.total - sales.paid_total - sales.credited_total) as balance'))
             ->orderByDesc('total')
             ->toBase()
             ->get()
@@ -81,6 +97,13 @@ class ReportQueries
 
     public function salesByProduct(): Collection
     {
+        // Lo devuelto en el periodo se resta del producto (piezas, venta y costo).
+        $returned = $this->creditNotes()->flatMap->items->groupBy('product_id')->map(fn ($items) => [
+            'qty' => (int) $items->sum('quantity'),
+            'revenue' => (float) $items->sum('subtotal'),
+            'cost' => (float) $items->sum(fn ($i) => $i->quantity * (float) $i->unit_cost),
+        ]);
+
         return SaleItem::query()
             ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
             ->join('products', 'products.id', '=', 'sale_items.product_id')
@@ -88,19 +111,27 @@ class ReportQueries
             ->where('sales.status', 'confirmada')
             ->whereBetween('sales.issued_at', [$this->from, $this->to])
             ->groupBy('products.id', 'products.sku', 'products.name', 'categories.name')
-            ->select('products.sku', 'products.name', 'categories.name as category',
+            ->select('products.id', 'products.sku', 'products.name', 'categories.name as category',
                 DB::raw('SUM(sale_items.quantity) as qty'),
                 DB::raw('SUM(sale_items.subtotal) as revenue'),
                 DB::raw('SUM(sale_items.quantity * sale_items.unit_cost) as cost'))
             ->orderByDesc('revenue')
             ->toBase()
             ->get()
-            ->map(fn ($r) => [
-                'sku' => $r->sku, 'name' => $r->name, 'category' => $r->category ?? 'Sin categoría',
-                'qty' => (int) $r->qty, 'revenue' => (float) $r->revenue, 'cost' => (float) $r->cost,
-                'margin' => (float) $r->revenue - (float) $r->cost,
-                'margin_pct' => (float) $r->revenue > 0 ? ((float) $r->revenue - (float) $r->cost) / (float) $r->revenue * 100 : 0,
-            ]);
+            ->map(function ($r) use ($returned) {
+                $back = $returned->get($r->id, ['qty' => 0, 'revenue' => 0.0, 'cost' => 0.0]);
+                $revenue = (float) $r->revenue - $back['revenue'];
+                $cost = (float) $r->cost - $back['cost'];
+
+                return [
+                    'sku' => $r->sku, 'name' => $r->name, 'category' => $r->category ?? 'Sin categoría',
+                    'qty' => (int) $r->qty - $back['qty'], 'revenue' => $revenue, 'cost' => $cost,
+                    'margin' => $revenue - $cost,
+                    'margin_pct' => $revenue > 0 ? ($revenue - $cost) / $revenue * 100 : 0,
+                ];
+            })
+            ->sortByDesc('revenue')
+            ->values();
     }
 
     /** Inventario valorizado a la fecha (no depende del rango), total o de un almacén. */
