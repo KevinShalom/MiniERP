@@ -68,8 +68,10 @@ final class Permissions
 
     /** Roles base: no se pueden borrar ni renombrar desde la interfaz. */
     public const BASE_ROLES = [
-        'admin' => ['label' => 'Administrador', 'description' => 'Acceso total, incluidos usuarios y permisos.', 'permissions' => []],
+        'admin' => ['color' => 'red', 'position' => 8, 'label' => 'Administrador', 'description' => 'Acceso total, incluidos usuarios y permisos.', 'permissions' => []],
         'gerente' => [
+            'color' => 'violet',
+            'position' => 7,
             'label' => 'Gerente',
             'description' => 'Ve y opera todo el negocio, pero no administra usuarios.',
             'permissions' => [
@@ -79,30 +81,59 @@ final class Permissions
             ],
         ],
         'vendedor' => [
+            'color' => 'sky',
+            'position' => 4,
             'label' => 'Vendedor',
             'description' => 'Cotiza, vende, cobra y hace devoluciones. No ve costos ni márgenes.',
             'permissions' => ['inventario.ver', 'ventas.gestionar', 'devoluciones.gestionar', 'cobranza.gestionar', 'pos.usar', 'reportes.ver'],
         ],
         'cajero' => [
+            'color' => 'teal',
+            'position' => 3,
             'label' => 'Cajero',
             'description' => 'Solo punto de venta y su propio corte de caja.',
             'permissions' => ['pos.usar'],
         ],
         'almacen' => [
+            'color' => 'amber',
+            'position' => 5,
             'label' => 'Almacén',
             'description' => 'Productos, existencias, traspasos y compras.',
             'permissions' => ['productos.gestionar', 'inventario.gestionar', 'compras.gestionar', 'costos.ver', 'reportes.ver'],
         ],
         'finanzas' => [
+            'color' => 'emerald',
+            'position' => 6,
             'label' => 'Finanzas',
             'description' => 'Cobranza, cuentas por pagar, cortes de caja y reportes. No toca inventario.',
             'permissions' => ['ventas.ver', 'compras.ver', 'cobranza.gestionar', 'pagos.gestionar', 'caja.supervisar', 'costos.ver', 'reportes.ver'],
         ],
         'consulta' => [
+            'color' => 'zinc',
+            'position' => 2,
             'label' => 'Consulta',
             'description' => 'Solo lectura de todo, para socios o auditores.',
             'permissions' => ['productos.ver', 'inventario.ver', 'ventas.ver', 'compras.ver', 'caja.supervisar', 'costos.ver', 'reportes.ver', 'bitacora.ver'],
         ],
+        // Como @everyone en Discord: lo tienen todos los usuarios y siempre está hasta abajo.
+        self::EVERYONE => [
+            'color' => 'zinc',
+            'position' => 0,
+            'label' => '@todos',
+            'description' => 'Lo tienen todos los usuarios. Sus permisos aplican a cualquiera que inicie sesión.',
+            'permissions' => [],
+        ],
+    ];
+
+    /** Rol que se asigna solo a cada usuario y no se puede quitar ni borrar. */
+    public const EVERYONE = 'todos';
+
+    /** Colores disponibles para los roles (nombre de Flux => hex para el punto de color). */
+    public const COLORS = [
+        'red' => '#ef4444', 'orange' => '#f97316', 'amber' => '#f59e0b', 'yellow' => '#eab308', 'lime' => '#84cc16',
+        'green' => '#22c55e', 'emerald' => '#10b981', 'teal' => '#14b8a6', 'cyan' => '#06b6d4', 'sky' => '#0ea5e9',
+        'blue' => '#3b82f6', 'indigo' => '#6366f1', 'violet' => '#8b5cf6', 'purple' => '#a855f7', 'fuchsia' => '#d946ef',
+        'pink' => '#ec4899', 'rose' => '#f43f5e', 'zinc' => '#71717a',
     ];
 
     /** @return list<string> */

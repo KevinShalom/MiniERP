@@ -7,6 +7,11 @@
         @endcan
     </x-page-header>
 
+    @if (auth()->user()->roles->reject->isEveryone()->isEmpty())
+        <flux:callout icon="user-circle" color="sky" class="mb-6" heading="Aún no tienes roles asignados"
+            text="Pídele a un administrador que te asigne uno en Usuarios. Mientras tanto solo tienes lo que da el rol @todos." />
+    @endif
+
     @php
         $cols = match (count($cards)) { 1 => 'sm:max-w-sm', 2 => 'sm:grid-cols-2', 3 => 'sm:grid-cols-2 xl:grid-cols-3', 4 => 'sm:grid-cols-2 xl:grid-cols-4', default => 'sm:grid-cols-2 xl:grid-cols-5' };
     @endphp

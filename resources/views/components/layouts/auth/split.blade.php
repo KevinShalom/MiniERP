@@ -23,8 +23,10 @@
                             ['shopping-cart', 'Cotización → venta con folio y descuento de stock transaccional'],
                             ['banknotes', 'Pagos parciales y antigüedad de saldos'],
                             ['document-text', 'CFDI 4.0: factura y complemento de pago (REP)'],
+                            ['calculator', 'Punto de venta con ticket y corte de caja'],
+                            ['arrow-uturn-left', 'Devoluciones con nota de crédito (CFDI tipo E)'],
                             ['chart-bar', 'Reportes de margen e inventario exportables a Excel'],
-                            ['shield-check', 'Roles y permisos: admin, vendedor y almacén'],
+                            ['shield-check', 'Roles con colores y jerarquía, como en Discord'],
                         ] as [$icon, $text])
                             <li class="flex items-center gap-3">
                                 <span class="flex size-8 items-center justify-center rounded-lg bg-white/10"><flux:icon :name="$icon" class="size-4 text-sky-300" /></span>

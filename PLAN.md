@@ -6,12 +6,12 @@
 |---|---|---|
 | 1. Inventario | Categorías, productos con claves SAT, kardex, entradas/salidas/ajustes, costo promedio | ✅ |
 | 2. Ventas | Borrador, confirmación con folio y descuento de stock, cancelación | ✅ |
-| 3. Roles | 7 roles base, permisos ver/gestionar, editor de roles, permiso de costos, usuarios por almacén | ✅ |
+| 3. Roles | Estilo Discord: varios roles por persona, colores, jerarquía y @todos; permisos ver/gestionar, permiso de costos, usuarios por almacén; login por correo | ✅ |
 | 4. Cobranza | Pagos parciales, saldos, antigüedad de saldos | ✅ |
 | 5. Dashboard | KPIs, gráfica de 6 meses, top productos, stock bajo | ✅ |
 | 6. CFDI | XML 4.0 (sin timbrar) y PDF | ✅ |
 | 7. API | Sanctum + Resources + comando para generar tokens | ✅ |
-| 8. Calidad | 153 pruebas, Larastan nivel 5, Pint, GitHub Actions, Docker probado con MySQL | ✅ |
+| 8. Calidad | 160 pruebas, Larastan nivel 5, Pint, GitHub Actions, Docker probado con MySQL | ✅ |
 | 9b. Compras | Proveedores, OC con recepción parcial, OC sugerida por stock bajo | ✅ |
 | 9c. Reportes | Ventas, margen, inventario valorizado, compras; Excel; cotización PDF y correo | ✅ |
 | 9d. REP y bitácora | Complemento de pago 2.0, bitácora con spatie/activitylog, buscador de productos | ✅ |
@@ -50,3 +50,5 @@
 - **¿Qué es una nota de crédito?** Un CFDI tipo E que disminuye una factura: por devolución, descuento o bonificación. Se relaciona con la factura original con TipoRelacion 01, siempre es PUE y el receptor usa el uso G02. Si la factura aún tenía saldo, la nota lo reduce (forma de pago 17, compensación); si ya estaba pagada, se le reembolsa al cliente.
 - **¿Cómo cuadra el corte de caja?** Efectivo esperado = fondo inicial + ventas en efectivo + entradas − retiros − reembolsos en efectivo. Las ventas con tarjeta o transferencia no entran a la caja física. El cajero cuenta billetes y monedas y la diferencia queda como sobrante o faltante en la bitácora.
 - **¿Las ventas de mostrador son otra tabla?** No: son ventas normales (folio, inventario, pago PUE, CFDI) ligadas a un turno de caja. Así el kardex, los reportes y la bitácora no necesitan nada especial.
+- **¿Cómo funcionan los roles?** Igual que en Discord. Una persona puede tener varios roles y sus permisos se suman. Los roles tienen un orden: solo puedes asignar, quitar o editar roles que estén por debajo de tu rol más alto, y no puedes dar permisos que tú no tienes. Todos tienen `@todos`, cuyos permisos aplican a cualquiera. Así una empresa puede tener un rol de Recursos Humanos que da de alta vendedores pero no puede volverse gerente.
+

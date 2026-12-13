@@ -9,8 +9,9 @@ Route::middleware('guest')->group(function () {
     Volt::route('login', 'auth.login')
         ->name('login');
 
-    // En producción las cuentas las crea un administrador; el registro abierto solo existe en la demo.
-    if (config('app.demo') || config('minierp.registration')) {
+    // Las cuentas las crea un administrador. El registro abierto solo existe si se activa
+    // MINIERP_REGISTRATION, y quien se registra entra solo con el rol @todos hasta que le asignen uno.
+    if (config('minierp.registration')) {
         Volt::route('register', 'auth.register')
             ->name('register');
     }

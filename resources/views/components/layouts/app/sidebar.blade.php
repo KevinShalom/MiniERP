@@ -89,7 +89,12 @@
             <flux:spacer />
 
             <div class="px-2 text-xs text-zinc-400">
-                Rol: <span class="font-medium text-zinc-200">{{ auth()->user()->roles->map(fn ($r) => $r->label ?: ucfirst($r->name))->join(', ') ?: 'Sin rol' }}</span>
+                @php $myRoles = auth()->user()->roles->reject->isEveryone()->sortByDesc('position'); @endphp
+                @forelse ($myRoles as $r)
+                    <span class="mb-1 mr-1 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2 py-0.5 font-medium text-zinc-200"><span class="size-2 rounded-full" style="background: {{ $r->hex() }}"></span>{{ $r->displayName() }}</span>
+                @empty
+                    <span class="text-zinc-400">Sin roles asignados</span>
+                @endforelse
             </div>
 
             <!-- Desktop User Menu -->

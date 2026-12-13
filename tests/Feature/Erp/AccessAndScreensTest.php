@@ -158,15 +158,9 @@ class AccessAndScreensTest extends TestCase
         $this->get(route('sales.pdf', $sale))->assertOk()->assertHeader('Content-Type', 'application/pdf');
     }
 
-    public function test_demo_one_click_login_only_when_demo_is_enabled(): void
+    public function test_login_is_by_email_without_one_click_buttons(): void
     {
-        $this->userWithRole('vendedor')->update(['email' => 'vendedor@minierp.test']);
-
-        config(['app.demo' => false]);
-        $this->post(route('demo.login', 'vendedor'))->assertNotFound();
-
-        config(['app.demo' => true]);
-        $this->post(route('demo.login', 'vendedor'))->assertRedirect(route('dashboard'));
-        $this->assertAuthenticatedAs(User::where('email', 'vendedor@minierp.test')->first());
+        $this->get(route('login'))->assertOk()->assertDontSee('Entrar como')->assertSee('Correo');
+        $this->post('/demo/vendedor')->assertNotFound();
     }
 }

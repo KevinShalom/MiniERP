@@ -6,7 +6,6 @@ use App\Livewire\Products\Index as ProductsIndex;
 use App\Livewire\Roles\Index as Roles;
 use App\Livewire\Sales\Form as SaleForm;
 use App\Livewire\Sales\Show as SaleShow;
-use App\Livewire\Users\Index as Users;
 use App\Models\Customer;
 use App\Models\Product;
 use App\Models\Role;
@@ -14,7 +13,6 @@ use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\SaleService;
 use App\Support\Permissions;
-use Database\Seeders\DemoSeeder;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
@@ -135,83 +133,11 @@ class RolesAndPermissionsTest extends TestCase
         $this->assertSame('Nuevo nombre', $product->fresh()->name);
     }
 
-    public function test_admin_creates_a_custom_role_with_implied_permissions(): void
-    {
-        $this->as('admin');
-
-        Livewire::test(Roles::class)
-            ->call('create')
-            ->set('label', 'Supervisor de sucursal')
-            ->set('selected', ['ventas.gestionar', 'inventario.gestionar'])
-            ->call('save')
-            ->assertHasNoErrors();
-
-        $role = Role::findByName('supervisor-de-sucursal');
-        $this->assertSame('Supervisor de sucursal', $role->label);
-        $this->assertTrue($role->hasPermissionTo('ventas.ver'));
-        $this->assertTrue($role->hasPermissionTo('inventario.ver'));
-        $this->assertFalse($role->hasPermissionTo('costos.ver'));
-
-        $this->get(route('roles.index'))->assertSee('Supervisor de sucursal');
-    }
-
-    public function test_duplicating_a_role_copies_its_permissions(): void
-    {
-        $this->as('admin');
-        $vendedor = Role::findByName('vendedor');
-
-        Livewire::test(Roles::class)->call('create', $vendedor->id)
-            ->assertSet('label', 'Vendedor (copia)')
-            ->set('label', 'Vendedor senior')
-            ->call('toggleGroup', 'Datos sensibles')
-            ->call('save')->assertHasNoErrors();
-
-        $copy = Role::findByName('vendedor-senior');
-        $this->assertTrue($copy->hasPermissionTo('ventas.gestionar'));
-        $this->assertTrue($copy->hasPermissionTo('costos.ver'));
-    }
-
-    public function test_role_rules_protect_base_and_in_use_roles(): void
-    {
-        $this->as('admin');
-        $custom = Role::create(['name' => 'temporal', 'guard_name' => 'web']);
-        $custom->syncPermissions(['ventas.ver']);
-        User::factory()->create()->assignRole('temporal');
-
-        Livewire::test(Roles::class)
-            ->call('delete', Role::findByName('vendedor')->id)->assertSet('flashError', 'Los roles base no se pueden borrar.')
-            ->call('delete', $custom->id)->assertSet('flashError', fn ($m) => str_contains($m, '1 usuario'))
-            ->call('edit', Role::findByName('admin')->id)->assertSet('showForm', false);
-
-        // En la demo los roles base son de solo lectura (phpunit.xml activa APP_DEMO).
-        Livewire::test(Roles::class)->call('edit', Role::findByName('vendedor')->id)->assertSet('showForm', false);
-
-        $this->assertNotNull(Role::findByName('vendedor'));
-        $this->assertNotNull(Role::findByName('temporal'));
-    }
-
     public function test_only_user_admins_reach_the_role_editor(): void
     {
         $this->as('gerente');
         $this->get(route('roles.index'))->assertForbidden();
         Livewire::test(Roles::class)->assertForbidden();
-    }
-
-    public function test_admin_assigns_warehouses_to_a_user(): void
-    {
-        $this->as('admin');
-        $suc = Warehouse::factory()->create(['code' => 'SUC']);
-        $target = tap(User::factory()->create())->assignRole('vendedor');
-
-        Livewire::test(Users::class)
-            ->call('edit', $target->id)
-            ->set('role', 'cajero')
-            ->set('warehouseIds', [(string) $suc->id])
-            ->call('save')->assertHasNoErrors();
-
-        $target->refresh();
-        $this->assertTrue($target->hasRole('cajero'));
-        $this->assertSame([$suc->id], $target->allowedWarehouseIds());
     }
 
     public function test_restricted_user_cannot_sell_from_another_warehouse(): void
@@ -269,15 +195,5 @@ class RolesAndPermissionsTest extends TestCase
             'items' => [['product_id' => Product::factory()->create()->id, 'quantity' => 1]],
         ])->assertCreated();
         $this->assertDatabaseHas('sales', ['warehouse_id' => $suc->id]);
-    }
-
-    public function test_demo_login_includes_new_roles(): void
-    {
-        $this->seed(DemoSeeder::class);
-
-        $this->post(route('demo.login', 'cajero'))->assertRedirect(route('dashboard'));
-        $cashier = auth()->user();
-        $this->assertTrue($cashier->hasRole('cajero'));
-        $this->assertSame([Warehouse::where('code', 'MOS')->value('id')], $cashier->allowedWarehouseIds());
     }
 }

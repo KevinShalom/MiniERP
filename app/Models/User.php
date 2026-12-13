@@ -4,6 +4,7 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Exceptions\BusinessRuleException;
+use App\Support\Permissions;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -56,6 +57,55 @@ class User extends Authenticatable // implements MustVerifyEmail
     public function isDemoAccount(): bool
     {
         return config('app.demo') && str_ends_with($this->email, '@minierp.test');
+    }
+
+    protected static function booted(): void
+    {
+        // Como @everyone en Discord: todo usuario nuevo recibe el rol base.
+        static::created(function (User $user) {
+            if (Role::where('name', Permissions::EVERYONE)->exists()) {
+                $user->assignRole(Permissions::EVERYONE);
+            }
+        });
+    }
+
+    /** Posición de su rol más alto. El administrador está por encima de todos. */
+    public function topRolePosition(): int
+    {
+        return $this->hasRole('admin') ? PHP_INT_MAX : (int) $this->roles->max('position');
+    }
+
+    /** Su rol más alto sin contar @todos (el que se muestra junto a su nombre). */
+    public function topRole(): ?Role
+    {
+        $top = $this->roles->reject(fn ($r) => $r->getAttribute('name') === Permissions::EVERYONE)->sortByDesc('position')->first();
+
+        return $top instanceof Role ? $top : null;
+    }
+
+    /** Puede dar, quitar o editar este rol: solo los que están por debajo de su rol más alto. */
+    public function canManageRole(Role $role): bool
+    {
+        if (! $this->can('usuarios.gestionar')) {
+            return false;
+        }
+
+        // Solo un administrador puede nombrar a otro administrador.
+        if ($role->name === 'admin') {
+            return $this->hasRole('admin');
+        }
+
+        return $this->hasRole('admin') || $role->position < $this->topRolePosition();
+    }
+
+    /** Puede cambiar los roles de este usuario: nunca los suyos ni los de alguien a su nivel o arriba. */
+    public function canManageUser(User $user): bool
+    {
+        if ($user->is($this) || ! $this->can('usuarios.gestionar')) {
+            return false;
+        }
+
+        return $this->hasRole('admin') || $user->topRolePosition() < $this->topRolePosition();
     }
 
     /**

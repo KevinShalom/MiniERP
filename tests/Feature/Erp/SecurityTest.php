@@ -79,14 +79,15 @@ class SecurityTest extends TestCase
         $this->assertSame('vendedor@minierp.test', $demo->fresh()->email);
     }
 
-    public function test_demo_account_roles_cannot_be_changed(): void
+    public function test_demo_account_credentials_cannot_be_changed_by_admin(): void
     {
         $this->as('admin');
         $demo = tap(User::factory()->create(['email' => 'almacen@minierp.test']))->assignRole('almacen');
 
-        Livewire::test(Users::class)->call('changeRole', $demo->id, 'admin');
+        Livewire::test(Users::class)->call('edit', $demo->id)->set('email', 'otro@example.com')->call('save')
+            ->assertSet('flashError', fn ($m) => str_contains((string) $m, 'cuentas demo'));
 
-        $this->assertFalse($demo->fresh()->hasRole('admin'));
+        $this->assertSame('almacen@minierp.test', $demo->fresh()->email);
     }
 
     public function test_api_is_rate_limited(): void

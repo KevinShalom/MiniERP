@@ -29,11 +29,7 @@ new #[Layout('components.layouts.auth')] class extends Component {
 
         event(new Registered(($user = User::create($validated))));
 
-        // Las cuentas nuevas entran como vendedor; un admin puede cambiar el rol.
-        if (\Spatie\Permission\Models\Role::where('name', 'vendedor')->exists()) {
-            $user->assignRole('vendedor');
-        }
-
+        // Entra solo con @todos (se asigna al crear el usuario); un administrador le da sus roles.
         Auth::login($user);
 
         $this->redirect(route('dashboard', absolute: false), navigate: true);

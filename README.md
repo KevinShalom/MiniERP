@@ -10,7 +10,7 @@
 ![Livewire](https://img.shields.io/badge/Livewire-4-FB70A9?logo=livewire&logoColor=white)
 ![PHP](https://img.shields.io/badge/PHP-8.2%2B-777BB4?logo=php&logoColor=white)
 ![Tailwind](https://img.shields.io/badge/Tailwind-4-06B6D4?logo=tailwindcss&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-153%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-160%20passing-brightgreen)
 ![Larastan](https://img.shields.io/badge/Larastan-nivel%205-blueviolet)
 
 [Funcionalidades](#-funcionalidades) · [Capturas](#-recorrido-por-la-app) · [Arquitectura](#-arquitectura) · [Instalación](#-instalación-local) · [API](#-api-rest) · [Pruebas](#-pruebas)
@@ -39,17 +39,17 @@
 | 📈 | **Reportes** | Ventas por mes, por cliente y **margen por producto** (con el costo real al momento de vender), inventario valorizado y compras por proveedor. Todo se **exporta a Excel** con formato. |
 | 🕵️ | **Bitácora** | Quién creó, editó, confirmó, canceló, cobró o recibió cada cosa y cuándo, con el antes y después de cada cambio. |
 | 📊 | **Dashboard** | Ventas del mes vs. mismo periodo anterior, cartera vencida, valor del inventario, ventas de 6 meses y productos más vendidos. |
-| 🔐 | **Roles y permisos** | 7 roles base (administrador, gerente, vendedor, cajero, almacén, finanzas y consulta) y **editor de roles** con matriz de permisos: cada módulo separa *ver* de *gestionar*. Permiso aparte para **ver costos y márgenes** (el vendedor ve precios, no costos, ni en pantalla ni en Excel) y **usuarios limitados a sus almacenes**. Menú, botones, rutas, acciones de Livewire y API respetan los permisos. |
+| 🔐 | **Roles y permisos** | **Como en Discord**: el administrador crea roles con nombre y color, los ordena por jerarquía y a cada persona le da uno o varios (sus permisos se suman). Nadie puede dar, quitar ni editar roles a su nivel o arriba, ni otorgar permisos que no tiene. Todos tienen el rol base `@todos`. Cada módulo separa *ver* de *gestionar*, hay un permiso aparte para **costos y márgenes** y los usuarios pueden quedar **limitados a sus almacenes**. Menú, botones, rutas, acciones de Livewire y API respetan los permisos. |
 | 🔌 | **API REST** | Tokens con Sanctum para consultar productos, clientes y ventas, y para crear y confirmar ventas. |
 
 ---
 
 ## 🖼️ Recorrido por la app
 
-### Acceso con un clic por rol
-Pensado para que cualquiera pruebe la demo sin escribir contraseñas. Un banner permite cambiar de rol en cualquier momento.
+### Inicio de sesión
+Cada persona entra con su correo y contraseña. No hay registro abierto: el administrador crea las cuentas y les asigna sus roles. Las cuentas demo están en la sección de [instalación](#-instalación-local).
 
-<img src="docs/screenshots/01-login.png" alt="Login con acceso demo por rol" width="100%">
+<img src="docs/screenshots/01-login.png" alt="Inicio de sesión" width="100%">
 
 ### Dashboard
 <img src="docs/screenshots/02-dashboard.png" alt="Dashboard con KPIs" width="100%">
@@ -223,11 +223,15 @@ Por cada abono a una venta PPD se genera el **complemento de pago (REP 2.0)**:
 
 <table>
 <tr>
-<td width="50%"><img src="docs/screenshots/31-roles-permisos.png" alt="Roles y permisos"><br><sub><b>Matriz de permisos</b>: qué puede ver y hacer cada rol.</sub></td>
-<td width="50%"><img src="docs/screenshots/32-nuevo-rol.png" alt="Nuevo rol"><br><sub><b>Roles personalizados</b>: al marcar "gestionar" se marca también "ver". Se puede duplicar un rol como punto de partida.</sub></td>
+<td width="50%"><img src="docs/screenshots/31-roles-permisos.png" alt="Roles y permisos"><br><sub><b>Roles por jerarquía</b> con su color y miembros; los permisos se activan con interruptores. Gestionar incluye ver.</sub></td>
+<td width="50%"><img src="docs/screenshots/32-nuevo-rol.png" alt="Nuevo rol"><br><sub><b>Crear rol</b> al instante, con color y vista previa. Los cambios se guardan desde la barra de "cambios sin guardar".</sub></td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/33-usuarios-almacenes.png" alt="Usuarios y almacenes"><br><sub><b>Usuarios por almacén</b>: el cajero solo opera el mostrador y la supervisora solo su sucursal.</sub></td>
+<td><img src="docs/screenshots/47-rol-miembros.png" alt="Miembros del rol"><br><sub><b>Miembros del rol</b>: agregar o quitar personas desde el propio rol.</sub></td>
+<td><img src="docs/screenshots/48-matriz-permisos.png" alt="Comparar roles"><br><sub><b>Comparar</b>: matriz de permisos de todos los roles.</sub></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/33-usuarios-almacenes.png" alt="Usuarios con varios roles"><br><sub><b>Usuarios</b>: varios roles por persona (con "+" para agregar y "×" para quitar), color de su rol más alto y almacenes donde opera.</sub></td>
 <td><img src="docs/screenshots/34-vendedor-sin-costos.png" alt="Vendedor sin costos"><br><sub><b>Vendedor</b>: ve precios y existencias, pero no costos ni márgenes.</sub></td>
 </tr>
 <tr>
@@ -364,7 +368,7 @@ npm install && npm run build
 php artisan serve
 ```
 
-Abre http://127.0.0.1:8000 y usa los botones de acceso demo, o entra con:
+Abre http://127.0.0.1:8000 y entra con cualquiera de estas cuentas:
 
 | Rol | Correo | Contraseña |
 |---|---|---|
@@ -374,9 +378,9 @@ Abre http://127.0.0.1:8000 y usa los botones de acceso demo, o entra con:
 | Cajero (solo mostrador) | `cajero@minierp.test` | `password` |
 | Finanzas | `finanzas@minierp.test` | `password` |
 | Gerente | `gerente@minierp.test` | `password` |
-| Vendedora de sucursal (solo SUC) | `sucursal@minierp.test` | `password` |
+| Vendedor **y** Cajero, solo sucursal SUC | `sucursal@minierp.test` | `password` |
 
-> Con `APP_DEMO=true` se muestran los accesos con un clic y `php artisan minierp:reset-demo` restaura los datos (se programa cada noche).
+> Con `APP_DEMO=true` aparece un aviso de demo, los roles base quedan de solo lectura y `php artisan minierp:reset-demo` restaura los datos (se programa cada noche). El registro abierto está apagado; se activa con `MINIERP_REGISTRATION=true` y quien se registra entra solo con `@todos` hasta que un administrador le dé roles.
 
 ### Docker (MySQL)
 
@@ -419,7 +423,7 @@ curl -X POST http://127.0.0.1:8000/api/sales \
 php artisan test
 ```
 
-**153 pruebas** cubren:
+**160 pruebas** cubren:
 
 - Kardex, costo promedio ponderado y ajustes por conteo
 - Flujo de ventas: totales con IVA, confirmación, **rollback por stock insuficiente**, cancelación y pagos que exceden el saldo
@@ -429,7 +433,7 @@ php artisan test
 - Seguridad: permisos en acciones de Livewire, cabeceras HTTP, límite de peticiones a la API y cuentas demo protegidas
 - Reportes (margen con costo congelado), exportación a Excel, cotización PDF y envío por correo
 - Permisos por rol en rutas, componentes Livewire, reportes y API; buscador de productos; bitácora
-- Roles y permisos: permisos implícitos, editor de roles (crear, duplicar, roles protegidos), costos ocultos en pantalla y en Excel, usuarios limitados a sus almacenes en Livewire y API
+- Roles estilo Discord: `@todos` automático, permisos que se suman entre varios roles, jerarquía (no administrar roles ni usuarios a tu nivel o arriba, no otorgar permisos que no tienes), crear, duplicar, reordenar y borrar roles, miembros; login por correo; costos ocultos en pantalla y en Excel, usuarios limitados a sus almacenes en Livewire y API
 - Cuentas por pagar: deuda sobre lo recibido, vencimiento, pagos parciales, no pagar de más
 - Devoluciones: regreso a almacén y merma, aplicación al saldo o reembolso, XML tipo E válido contra el XSD (también a público en general), REP con notas previas y reportes netos
 - Punto de venta: cobro con cambio, una caja por cajero, retiros, reembolsos en efectivo, corte con sobrante o faltante, tickets y permisos de supervisor

@@ -1,6 +1,5 @@
 <?php
 
-use App\Http\Controllers\DemoLoginController;
 use App\Http\Controllers\PosPrintController;
 use App\Http\Controllers\PurchaseDocumentController;
 use App\Http\Controllers\ReportExportController;
@@ -12,10 +11,6 @@ use Livewire\Volt\Volt;
 Route::get('/', function () {
     return auth()->check() ? redirect()->route('dashboard') : view('welcome');
 })->name('home');
-
-Route::post('demo/{role}', DemoLoginController::class)
-    ->middleware('throttle:20,1')
-    ->name('demo.login');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', Livewire\Dashboard::class)->name('dashboard');

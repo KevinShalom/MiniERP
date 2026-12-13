@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Role;
+use App\Models\User;
 use App\Support\Permissions;
 use Illuminate\Database\Seeder;
 use Spatie\Permission\Models\Permission;
@@ -27,9 +28,19 @@ class RolesAndPermissionsSeeder extends Seeder
 
         foreach (Permissions::BASE_ROLES as $name => $definition) {
             $role = Role::findOrCreate($name, 'web');
-            $role->forceFill(['label' => $definition['label'], 'description' => $definition['description']])->save();
+            $role->forceFill([
+                'label' => $definition['label'],
+                'description' => $definition['description'],
+                'color' => $definition['color'],
+                // Los roles personalizados que ya existan quedan arriba de @todos, debajo de los base.
+                'position' => $definition['position'],
+            ])->save();
             $role->syncPermissions(Permissions::expand($definition['permissions']));
         }
+
+        // Todo usuario tiene @todos, como @everyone en Discord.
+        User::query()->whereDoesntHave('roles', fn ($q) => $q->where('name', Permissions::EVERYONE))
+            ->each(fn (User $user) => $user->assignRole(Permissions::EVERYONE));
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();
     }
