@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Exceptions\BusinessRuleException;
+use App\Models\BankAccount;
 use App\Models\PurchaseOrder;
 use App\Models\SupplierPayment;
 use App\Models\User;
@@ -23,6 +24,7 @@ class PayablesService
         ?string $reference = null,
         ?User $user = null,
         ?string $supplierInvoice = null,
+        ?BankAccount $account = null,
     ): SupplierPayment {
         $amount = round($amount, 2);
 
@@ -30,7 +32,7 @@ class PayablesService
             throw new BusinessRuleException('El monto del pago debe ser mayor a cero.');
         }
 
-        return DB::transaction(function () use ($order, $amount, $paymentForm, $paidAt, $reference, $user, $supplierInvoice) {
+        return DB::transaction(function () use ($order, $amount, $paymentForm, $paidAt, $reference, $user, $supplierInvoice, $account) {
             $order = PurchaseOrder::lockForUpdate()->with('supplier')->findOrFail($order->id);
             $balance = $order->payableBalance();
 
@@ -56,6 +58,14 @@ class PayablesService
                 'paid_at' => $paidAt,
                 'reference' => $reference,
             ]);
+
+            // El pago sale de la cuenta elegida o de la que corresponde a la forma de pago.
+            $account ??= app(TreasuryService::class)->defaultAccountFor($paymentForm);
+            if ($account) {
+                $payment->forceFill(['bank_account_id' => $account->id])->save();
+                app(TreasuryService::class)->record($account, 'egreso', $amount, $paidAt, 'pago_proveedor',
+                    "Pago {$order->folio} · {$order->supplier->name}", $reference, $user, $payment);
+            }
 
             $order->paid_total = round((float) $order->paid_total + $amount, 2);
             if ($supplierInvoice) {

@@ -32,7 +32,9 @@ class CfdiXmlBuilder
             'Folio' => $folio,
             'Fecha' => $fecha->format('Y-m-d\TH:i:s'),
             'FormaPago' => $sale->payment_method === 'PPD' ? '99' : $sale->payment_form,
-            'SubTotal' => $this->amount($sale->subtotal),
+            // SubTotal es la suma de importes antes de descuentos; el descuento va aparte.
+            'SubTotal' => $this->amount((float) $sale->subtotal + (float) $sale->discount),
+        ] + ((float) $sale->discount > 0 ? ['Descuento' => $this->amount($sale->discount)] : []) + [
             'Moneda' => 'MXN',
             'Total' => $this->amount($sale->total),
             'TipoDeComprobante' => 'I',
@@ -48,7 +50,8 @@ class CfdiXmlBuilder
             'unidad' => $item->product->sat_unit_key,
             'descripcion' => $item->description,
             'valor_unitario' => $item->unit_price,
-            'importe' => $item->subtotal,
+            'importe' => round((float) $item->subtotal + (float) $item->discount, 2),
+            'descuento' => $item->discount,
             'iva' => $item->tax,
             'tasa' => $item->tax_rate,
         ]), $sale->tax);

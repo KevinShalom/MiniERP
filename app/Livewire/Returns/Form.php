@@ -55,7 +55,8 @@ class Form extends Component
 
         foreach ($this->sale->items as $item) {
             $qty = max(0, min((int) ($this->lines[$item->id]['quantity'] ?? 0), $item->returnable()));
-            $line = round($qty * (float) $item->unit_price, 2);
+            $gross = round($qty * (float) $item->unit_price, 2);
+            $line = round($gross - round($gross * (float) $item->discount_percent / 100, 2), 2);
             $subtotal += $line;
             $tax += round($line * (float) $item->tax_rate, 2);
             $pieces += $qty;

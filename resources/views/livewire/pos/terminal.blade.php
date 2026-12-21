@@ -67,7 +67,9 @@
                         <div class="flex items-center gap-3 py-2.5" wire:key="line-{{ $id }}">
                             <div class="min-w-0 flex-1">
                                 <div class="truncate text-sm font-medium">{{ $line['product']->name }}</div>
-                                <div class="text-xs text-zinc-500 tabular-nums">{{ Money::format($line['product']->priceWithTax()) }} c/u</div>
+                                <div class="text-xs text-zinc-500 tabular-nums">{{ Money::format($line['unit']) }} c/u
+                                    @if ($line['special'])<span class="text-emerald-600">· {{ $line['source'] }}</span>@endif
+                                </div>
                             </div>
                             <div class="flex items-center rounded-lg border border-zinc-200 dark:border-zinc-700">
                                 <button type="button" class="px-2 py-1 text-zinc-500 hover:text-zinc-900 dark:hover:text-white" wire:click="decrement({{ $id }})" aria-label="Menos">−</button>
@@ -92,7 +94,7 @@
                         <div class="flex items-baseline justify-between pt-1"><dt class="text-base font-semibold">Total</dt><dd class="text-3xl font-bold tabular-nums tracking-tight">{{ Money::format($total) }}</dd></div>
                     </dl>
 
-                    <flux:select wire:model="customerId" size="sm" label="Cliente">
+                    <flux:select wire:model.live="customerId" size="sm" label="Cliente">
                         @foreach ($customers as $c)
                             <flux:select.option :value="$c->id">{{ $c->name }}{{ $c->rfc === \App\Models\Customer::RFC_PUBLICO_GENERAL ? '' : ' · '.$c->rfc }}</flux:select.option>
                         @endforeach

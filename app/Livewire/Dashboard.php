@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Models\BankAccount;
 use App\Models\Product;
 use App\Models\ProductStock;
 use App\Models\PurchaseOrder;
@@ -9,6 +10,7 @@ use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Reports\ReportQueries;
 use App\Services\CashRegisterService;
+use App\Services\TreasuryService;
 use App\Support\Money;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -83,6 +85,11 @@ class Dashboard extends Component
             $payables = PurchaseOrder::withPayableBalance()->get(['payable_total', 'paid_total', 'due_date']);
             $cards[] = ['label' => 'Cuentas por pagar', 'value' => Money::format($payables->sum(fn (PurchaseOrder $o) => $o->payableBalance())), 'icon' => 'credit-card', 'tone' => 'amber',
                 'hint' => 'Vencido: '.Money::format($payables->filter(fn (PurchaseOrder $o) => $o->isPayableOverdue())->sum(fn (PurchaseOrder $o) => $o->payableBalance())), 'href' => route('payables.index')];
+        }
+        if ($user->can('bancos.ver')) {
+            $bankAccounts = BankAccount::active()->get();
+            $cards[] = ['label' => 'Caja y bancos', 'value' => Money::format($bankAccounts->sum(fn (BankAccount $a) => $a->balance())), 'icon' => 'building-library', 'tone' => 'emerald',
+                'hint' => $bankAccounts->count().' cuentas · flujo del mes '.Money::format(($f = app(TreasuryService::class)->cashFlow(today()->startOfMonth(), today())->first()) ? $f['net'] : 0), 'href' => route('banks.index')];
         }
         if ($user->can('costos.ver')) {
             $cards[] = ['label' => 'Valor del inventario (costo)', 'value' => Money::format((float) Product::active()->sum(DB::raw('stock * cost'))), 'icon' => 'cube', 'tone' => 'blue',

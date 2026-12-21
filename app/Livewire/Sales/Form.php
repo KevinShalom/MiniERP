@@ -8,6 +8,7 @@ use App\Models\Product;
 use App\Models\ProductStock;
 use App\Models\Sale;
 use App\Models\Warehouse;
+use App\Services\PriceResolver;
 use App\Services\SaleService;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
@@ -65,7 +66,11 @@ class Form extends Component
                 'product_id' => (string) $i->product_id,
                 'quantity' => $i->quantity,
                 'unit_price' => (string) $i->unit_price,
+                'discount_percent' => (string) (float) $i->discount_percent,
+                'manual' => $i->list_price !== null && (float) $i->unit_price !== (float) $i->list_price,
+                'source' => null,
             ])->all();
+            $this->repriceAll();
         } else {
             $this->issued_at = now()->toDateString();
             $this->warehouse_id = (string) auth()->user()->defaultWarehouse()->id;
@@ -75,7 +80,7 @@ class Form extends Component
 
     public function addItem(): void
     {
-        $this->items[] = ['uid' => Str::random(8), 'product_id' => null, 'quantity' => 1, 'unit_price' => ''];
+        $this->items[] = ['uid' => Str::random(8), 'product_id' => null, 'quantity' => 1, 'unit_price' => '', 'discount_percent' => '0', 'manual' => false, 'source' => null];
     }
 
     public function removeItem(int $index): void
@@ -97,6 +102,37 @@ class Form extends Component
             $this->payment_method = $customer->credit_days > 0 ? 'PPD' : 'PUE';
             $this->payment_form = $customer->credit_days > 0 ? '99' : '01';
         }
+
+        // Cada cliente puede tener su lista de precios: se vuelven a calcular las líneas.
+        $this->repriceAll();
+    }
+
+    /** Precio de la línea según la lista del cliente y la cantidad (mayoreo). */
+    private function reprice(int $index): void
+    {
+        $item = $this->items[$index] ?? null;
+        $product = $item ? $this->products->firstWhere('id', (int) $item['product_id']) : null;
+
+        if (! $product) {
+            $this->items[$index]['source'] = null;
+
+            return;
+        }
+
+        $resolved = app(PriceResolver::class)->resolve($product, Customer::with('priceList')->find($this->customer_id), max(1, (int) $item['quantity']));
+        $this->items[$index]['source'] = $resolved['source'];
+
+        if (! ($item['manual'] ?? false) || ! auth()->user()->can('precios.gestionar')) {
+            $this->items[$index]['unit_price'] = number_format($resolved['price'], 2, '.', '');
+            $this->items[$index]['manual'] = false;
+        }
+    }
+
+    private function repriceAll(): void
+    {
+        foreach (array_keys($this->items) as $index) {
+            $this->reprice($index);
+        }
     }
 
     public function updatedPaymentMethod(): void
@@ -110,11 +146,16 @@ class Form extends Component
 
     public function updatedItems($value, string $key): void
     {
-        // Al elegir producto, propone su precio de lista.
+        $index = (int) explode('.', $key)[0];
+
+        // Al elegir producto o cambiar la cantidad, propone el precio de la lista del cliente.
         if (str_ends_with($key, '.product_id')) {
-            $index = (int) explode('.', $key)[0];
-            $product = $this->products->firstWhere('id', (int) $value);
-            $this->items[$index]['unit_price'] = $product ? (string) $product->price : '';
+            $this->items[$index]['manual'] = false;
+            $this->reprice($index);
+        } elseif (str_ends_with($key, '.quantity')) {
+            $this->reprice($index);
+        } elseif (str_ends_with($key, '.unit_price')) {
+            $this->items[$index]['manual'] = true;
         }
     }
 
@@ -129,12 +170,16 @@ class Form extends Component
     {
         $subtotal = 0;
         $tax = 0;
+        $discount = 0;
         $lines = [];
 
         foreach ($this->items as $i => $item) {
             $product = $this->products->firstWhere('id', (int) $item['product_id']);
-            $line = round((int) $item['quantity'] * (float) $item['unit_price'], 2);
+            $gross = round((int) $item['quantity'] * (float) $item['unit_price'], 2);
+            $lineDiscount = round($gross * min(100, max(0, (float) ($item['discount_percent'] ?? 0))) / 100, 2);
+            $line = round($gross - $lineDiscount, 2);
             $lineTax = $product ? round($line * (float) $product->tax_rate, 2) : 0;
+            $discount += $lineDiscount;
             $ws = $product?->stocks->firstWhere('warehouse_id', (int) $this->warehouse_id);
             $available = $ws instanceof ProductStock ? $ws->stock : 0;
             $lines[$i] = [
@@ -146,7 +191,7 @@ class Form extends Component
             $tax += $lineTax;
         }
 
-        return ['lines' => $lines, 'subtotal' => $subtotal, 'tax' => $tax, 'total' => $subtotal + $tax];
+        return ['lines' => $lines, 'gross' => $subtotal + $discount, 'discount' => $discount, 'subtotal' => $subtotal, 'tax' => $tax, 'total' => $subtotal + $tax];
     }
 
     public function save(bool $confirm = false): void
@@ -165,6 +210,7 @@ class Form extends Component
             'items.*.product_id' => ['required', 'distinct', 'exists:products,id'],
             'items.*.quantity' => ['required', 'integer', 'min:1'],
             'items.*.unit_price' => ['required', 'numeric', 'gt:0'],
+            'items.*.discount_percent' => ['nullable', 'numeric', 'min:0', 'max:'.(auth()->user()->can('precios.gestionar') ? 100 : PriceResolver::maxDiscount())],
         ], [
             'items.*.product_id.required' => 'Elige un producto.',
             'items.*.product_id.distinct' => 'Producto repetido: ajusta la cantidad en una sola línea.',
@@ -172,6 +218,7 @@ class Form extends Component
             'customer_id' => 'cliente',
             'items.*.quantity' => 'cantidad',
             'items.*.unit_price' => 'precio',
+            'items.*.discount_percent' => 'descuento',
         ]);
 
         $sale = null;

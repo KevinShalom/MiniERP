@@ -14,6 +14,9 @@ Es un proyecto de portafolio: aplica las prácticas estándar de Laravel y OWASP
 | Roles y jerarquía | Solo con `usuarios.gestionar`. Nadie puede dar, quitar ni editar roles a su nivel o arriba de su rol más alto, ni editar usuarios con un rol igual o superior, ni otorgar permisos que no tiene. Solo un administrador nombra a otro administrador, nadie cambia sus propios roles y los roles base no se borran. Cada asignación y cambio de permisos queda en la bitácora. |
 | Cuentas | No hay acceso con un clic ni registro abierto: cada persona entra con su correo y contraseña, y las cuentas las crea un administrador. |
 | Caja | Una sola caja abierta por cajero; solo quien la abrió cobra en ella; el corte lo hace el cajero o un supervisor (`caja.supervisar`); no se puede retirar más efectivo del que hay. El cajero solo ve sus turnos y tickets. |
+| Precios y descuentos | Sin `precios.gestionar` el precio lo pone el servidor con la lista del cliente (se ignora el que llegue en la petición) y el descuento por partida se recorta a `MINIERP_MAX_DESCUENTO`. Solo con ese permiso se editan listas y se asignan a clientes. |
+| Caja y bancos | `bancos.ver` y `bancos.gestionar` por separado. Los movimientos automáticos no se capturan a mano, no se puede sacar más de lo que hay en una cuenta y de las cuentas solo se guardan los últimos 4 dígitos, nunca la CLABE ni el número completo. |
+| Importación de archivos | Cada tipo pide su permiso (productos, clientes o inventario) y se vuelve a validar al confirmar. Solo .xlsx, .xls o .csv de hasta 2 MB y 1,000 filas; cada fila se valida como en el formulario (RFC, claves del SAT, almacenes permitidos) y todo se guarda en una transacción o nada. |
 | Inyección SQL | Todas las consultas usan Eloquent / Query Builder con parámetros enlazados. No hay SQL armado con texto del usuario. |
 | XSS | Blade escapa toda la salida (`{{ }}`); no se usa `{!! !!}` con datos de usuario. |
 | CSRF | Token CSRF de Laravel en formularios y en las peticiones de Livewire. |
@@ -28,7 +31,7 @@ Es un proyecto de portafolio: aplica las prácticas estándar de Laravel y OWASP
 | Demo pública | En las cuentas demo no se cambia el correo ni la contraseña, los roles base son de solo lectura y los datos se restauran cada noche. |
 | Trazabilidad | Bitácora de auditoría (spatie/activitylog): quién creó, cambió, vendió, cobró o recibió qué y cuándo. |
 | Dependencias | `composer audit` y `npm audit` sin vulnerabilidades conocidas al momento de publicar. |
-| Calidad del código | 160 pruebas automatizadas, Larastan nivel 5 y Laravel Pint en GitHub Actions. |
+| Calidad del código | 186 pruebas automatizadas, Larastan nivel 5 y Laravel Pint en GitHub Actions. |
 
 ## Lo que queda fuera de alcance
 

@@ -38,6 +38,7 @@ class Sale extends Model
             'total' => 'decimal:2',
             'paid_total' => 'decimal:2',
             'credited_total' => 'decimal:2',
+            'discount' => 'decimal:2',
             'pos_received' => 'decimal:2',
             'pos_change' => 'decimal:2',
             'confirmed_at' => 'datetime',

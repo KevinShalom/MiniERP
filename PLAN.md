@@ -11,7 +11,7 @@
 | 5. Dashboard | KPIs, gráfica de 6 meses, top productos, stock bajo | ✅ |
 | 6. CFDI | XML 4.0 (sin timbrar) y PDF | ✅ |
 | 7. API | Sanctum + Resources + comando para generar tokens | ✅ |
-| 8. Calidad | 160 pruebas, Larastan nivel 5, Pint, GitHub Actions, Docker probado con MySQL | ✅ |
+| 8. Calidad | 186 pruebas, Larastan nivel 5, Pint, GitHub Actions, Docker probado con MySQL | ✅ |
 | 9b. Compras | Proveedores, OC con recepción parcial, OC sugerida por stock bajo | ✅ |
 | 9c. Reportes | Ventas, margen, inventario valorizado, compras; Excel; cotización PDF y correo | ✅ |
 | 9d. REP y bitácora | Complemento de pago 2.0, bitácora con spatie/activitylog, buscador de productos | ✅ |
@@ -20,6 +20,9 @@
 | 9g. Cuentas por pagar | Deuda sobre lo recibido, vencimiento, pagos a proveedores, antigüedad | ✅ |
 | 9h. Devoluciones | Devolución parcial, merma, nota de crédito CFDI tipo E, reportes netos | ✅ |
 | 9i. Punto de venta | Caja con fondo, cobro con cambio, ticket 80 mm, retiros, corte con conteo | ✅ |
+| 9j. Listas de precios | Listas con % general y precios por escalón, precio automático por cliente, descuento con tope, `Descuento` en el CFDI | ✅ |
+| 9k. Caja y bancos | Cuentas y cajas, movimientos automáticos, gastos, transferencias, conciliación, flujo de efectivo | ✅ |
+| 9l. Importar desde Excel | Productos, clientes y existencias con plantilla, vista previa y errores por fila | ✅ |
 | 9. Presentación | Acceso demo por rol, landing, capturas y GIF en el README | ✅ |
 | 10. Deploy | Subir a GitHub y publicar una demo en línea | ⏳ |
 
@@ -28,7 +31,7 @@
 1. Subir el repo a GitHub (`KevinShalom/MiniERP`) y revisar que el workflow de tests pase en verde.
 2. Publicar la demo (Railway, Render o un VPS) con `APP_DEMO=true` para que los reclutadores entren con los usuarios demo.
 3. Si cambias pantallas, vuelve a tomar las capturas de `docs/screenshots`.
-4. Siguientes mejoras: listas de precios y descuentos, caja y bancos, avisos automáticos con colas, importar desde Excel y timbrado con un PAC en modo pruebas.
+4. Siguientes mejoras: avisos automáticos con colas (stock bajo, facturas por vencer), timbrado con un PAC en modo pruebas y lotes con caducidad.
 
 ## Para explicarlo en una entrevista
 
@@ -37,6 +40,9 @@
 - **¿Qué pasa si falla la tercera partida de una venta?** Todo está dentro de `DB::transaction`, se hace rollback y no se descuenta nada.
 - **¿Cómo manejas varios almacenes?** Cada producto tiene una existencia por almacén (`product_stocks`) y el total vive en `products.stock`. `InventoryService::move()` recibe el almacén, bloquea las dos filas y actualiza ambas en la misma transacción, así el total siempre es la suma. Un traspaso son dos movimientos: salida del origen al enviar y entrada al destino al recibir.
 - **¿Es un WMS?** No. Es control de inventario multialmacén con ubicación informativa. Un WMS agregaría lotes, caducidades, surtido por rutas y escaneo de códigos de barras.
+- **¿Cómo evitas que un vendedor cambie precios?** El precio lo calcula `PriceResolver` en el servidor con la lista del cliente. Si el usuario no tiene `precios.gestionar`, `SaleService` ignora el precio que llegue y recorta el descuento al tope, aunque la petición venga manipulada.
+- **¿De dónde salen los movimientos del banco?** Cada cobro, pago, corte y reembolso llama a `TreasuryService` dentro de su propia transacción y guarda el documento de origen con una relación polimórfica. Si la venta falla, tampoco queda el movimiento.
+- **¿Cómo importas sin romper datos?** En dos pasos: primero se analiza todo el archivo sin escribir nada y se muestran los errores por fila; solo si no hay errores se guarda en una transacción, usando los mismos servicios que la pantalla.
 - **¿Qué es el kardex?** El historial de movimientos de un producto con el saldo después de cada uno. El stock del producto siempre es igual al último `stock_after`.
 - **¿Cómo calculas el costo?** Costo promedio ponderado: `(stock × costo actual + cantidad × costo nuevo) / stock nuevo`.
 - **¿PUE vs PPD?** PUE es pago en una sola exhibición (contado). PPD es en parcialidades o diferido (crédito), lleva forma de pago 99 y en la vida real requiere complemento de pago.

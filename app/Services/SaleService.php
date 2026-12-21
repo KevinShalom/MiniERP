@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\MovementType;
 use App\Enums\SaleStatus;
 use App\Exceptions\BusinessRuleException;
+use App\Models\BankAccount;
 use App\Models\Customer;
 use App\Models\Payment;
 use App\Models\Product;
@@ -22,7 +23,7 @@ use Illuminate\Support\Str;
  */
 class SaleService
 {
-    public function __construct(private InventoryService $inventory) {}
+    public function __construct(private InventoryService $inventory, private PriceResolver $prices, private TreasuryService $treasury) {}
 
     /**
      * @param  array{customer_id:int, issued_at?:string, payment_method?:string, payment_form?:string, notes?:string|null}  $data
@@ -59,6 +60,10 @@ class SaleService
             $sale->items()->delete();
 
             $products = Product::whereIn('id', array_column($items, 'product_id'))->get()->keyBy('id');
+            $customer->loadMissing('priceList');
+            // Sin el permiso de precios no se puede teclear otro precio y el descuento tiene tope.
+            $canSetPrices = $user === null || $user->can('precios.gestionar');
+            $maxDiscount = $canSetPrices ? 100.0 : PriceResolver::maxDiscount();
 
             foreach ($items as $row) {
                 $product = $products->get($row['product_id']) ?? throw new BusinessRuleException('Producto no encontrado.');
@@ -68,8 +73,22 @@ class SaleService
                     throw new BusinessRuleException("La cantidad de {$product->sku} debe ser mayor a cero.");
                 }
 
-                $unitPrice = round((float) ($row['unit_price'] ?? $product->price), 2);
-                $subtotal = round($quantity * $unitPrice, 2);
+                $resolved = $this->prices->resolve($product, $customer, $quantity);
+                $unitPrice = $canSetPrices && isset($row['unit_price']) && $row['unit_price'] !== '' ? round((float) $row['unit_price'], 2) : $resolved['price'];
+                $discountPercent = round((float) ($row['discount_percent'] ?? 0), 2);
+
+                if ($discountPercent < 0 || $discountPercent > $maxDiscount) {
+                    throw new BusinessRuleException("El descuento de {$product->sku} debe estar entre 0% y ".rtrim(rtrim(number_format($maxDiscount, 2), '0'), '.').'%.');
+                }
+
+                if ($unitPrice <= 0) {
+                    throw new BusinessRuleException("El precio de {$product->sku} debe ser mayor a cero.");
+                }
+
+                // Importe bruto, descuento de la partida y base del IVA, como los pide el CFDI.
+                $gross = round($quantity * $unitPrice, 2);
+                $discount = round($gross * $discountPercent / 100, 2);
+                $subtotal = round($gross - $discount, 2);
                 $tax = round($subtotal * (float) $product->tax_rate, 2);
 
                 $sale->items()->create([
@@ -77,6 +96,9 @@ class SaleService
                     'description' => $product->name,
                     'quantity' => $quantity,
                     'unit_price' => $unitPrice,
+                    'list_price' => $resolved['base'],
+                    'discount_percent' => $discountPercent,
+                    'discount' => $discount,
                     'tax_rate' => $product->tax_rate,
                     'subtotal' => $subtotal,
                     'tax' => $tax,
@@ -170,9 +192,12 @@ class SaleService
         });
     }
 
-    public function registerPayment(Sale $sale, float $amount, string $paymentForm, ?Carbon $paidAt = null, ?string $reference = null, ?User $user = null): Payment
+    /**
+     * @param  bool  $toTreasury  false en ventas de mostrador: ese dinero entra a bancos con el corte de caja.
+     */
+    public function registerPayment(Sale $sale, float $amount, string $paymentForm, ?Carbon $paidAt = null, ?string $reference = null, ?User $user = null, ?BankAccount $account = null, bool $toTreasury = true): Payment
     {
-        return DB::transaction(function () use ($sale, $amount, $paymentForm, $paidAt, $reference, $user) {
+        return DB::transaction(function () use ($sale, $amount, $paymentForm, $paidAt, $reference, $user, $account, $toTreasury) {
             $sale = Sale::lockForUpdate()->findOrFail($sale->id);
             $amount = round($amount, 2);
 
@@ -199,6 +224,14 @@ class SaleService
             $sale->paid_total = round((float) $sale->paid_total + $amount, 2);
             $sale->save();
 
+            // El cobro entra a la cuenta elegida o, si no se eligió, a la de esa forma de pago.
+            $account = $toTreasury ? ($account ?? $this->treasury->defaultAccountFor($paymentForm)) : null;
+            if ($account) {
+                $payment->forceFill(['bank_account_id' => $account->id])->save();
+                $this->treasury->record($account, 'ingreso', $amount, $payment->paid_at, 'cobro_cliente',
+                    "Cobro {$sale->folio} · {$sale->customer->name}", $reference, $user, $payment);
+            }
+
             AuditLog::record($sale, 'pago', 'Pago de $'.number_format($amount, 2)." en {$sale->folio}", $user, ['payment_id' => $payment->id], $paidAt?->copy()->setTime(12, 0));
 
             return $payment;
@@ -210,6 +243,7 @@ class SaleService
         $items = $sale->items()->get();
 
         $sale->subtotal = round($items->sum(fn ($i) => (float) $i->subtotal), 2);
+        $sale->discount = round($items->sum(fn ($i) => (float) $i->discount), 2);
         $sale->tax = round($items->sum(fn ($i) => (float) $i->tax), 2);
         $sale->total = round((float) $sale->subtotal + (float) $sale->tax, 2);
         $sale->save();

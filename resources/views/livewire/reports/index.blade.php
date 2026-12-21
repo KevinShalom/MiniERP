@@ -257,6 +257,52 @@
                     </flux:table.rows>
                 </flux:table>
                 @break
+
+            @case('flujo')
+                <div class="mb-6 grid gap-4 sm:grid-cols-3">
+                    <x-stat-card label="Entradas" :value="Money::format($rows->sum('income'))" icon="arrow-down-left" tone="green" />
+                    <x-stat-card label="Salidas" :value="Money::format($rows->sum('expense'))" icon="arrow-up-right" tone="red" />
+                    <x-stat-card label="Flujo neto" :value="Money::format($rows->sum('net'))" icon="scale" :tone="$rows->sum('net') >= 0 ? 'blue' : 'red'" hint="Sin transferencias entre cuentas propias" />
+                </div>
+                <div class="grid gap-6 lg:grid-cols-2">
+                    <flux:table>
+                        <flux:table.columns>
+                            <flux:table.column>Mes</flux:table.column>
+                            <flux:table.column align="end">Entradas</flux:table.column>
+                            <flux:table.column align="end">Salidas</flux:table.column>
+                            <flux:table.column align="end">Neto</flux:table.column>
+                        </flux:table.columns>
+                        <flux:table.rows>
+                            @foreach ($rows as $r)
+                                <flux:table.row :key="$r['month']">
+                                    <flux:table.cell class="font-medium">{{ $r['label'] }}</flux:table.cell>
+                                    <flux:table.cell align="end" class="tabular-nums text-emerald-600">{{ Money::format($r['income']) }}</flux:table.cell>
+                                    <flux:table.cell align="end" class="tabular-nums text-rose-600">{{ Money::format($r['expense']) }}</flux:table.cell>
+                                    <flux:table.cell align="end" @class(['tabular-nums font-medium', 'text-rose-600' => $r['net'] < 0])>{{ Money::format($r['net']) }}</flux:table.cell>
+                                </flux:table.row>
+                            @endforeach
+                        </flux:table.rows>
+                    </flux:table>
+                    <flux:table>
+                        <flux:table.columns>
+                            <flux:table.column>Categoría</flux:table.column>
+                            <flux:table.column align="end">Movimientos</flux:table.column>
+                            <flux:table.column align="end">Importe</flux:table.column>
+                        </flux:table.columns>
+                        <flux:table.rows>
+                            @forelse ($byCategory as $c)
+                                <flux:table.row :key="$c['category'].$c['type']">
+                                    <flux:table.cell><flux:badge size="sm" :color="$c['type'] === 'ingreso' ? 'emerald' : 'rose'">{{ $c['label'] }}</flux:badge></flux:table.cell>
+                                    <flux:table.cell align="end">{{ $c['count'] }}</flux:table.cell>
+                                    <flux:table.cell align="end" @class(['tabular-nums', 'text-emerald-600' => $c['type'] === 'ingreso', 'text-rose-600' => $c['type'] === 'egreso'])>{{ $c['type'] === 'egreso' ? '−' : '' }}{{ Money::format($c['total']) }}</flux:table.cell>
+                                </flux:table.row>
+                            @empty
+                                <flux:table.row><flux:table.cell colspan="3" class="py-10 text-center text-zinc-500">Sin movimientos en el periodo.</flux:table.cell></flux:table.row>
+                            @endforelse
+                        </flux:table.rows>
+                    </flux:table>
+                </div>
+                @break
         @endswitch
     </div>
 </div>

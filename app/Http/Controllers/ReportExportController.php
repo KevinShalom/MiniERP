@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Exports\ReportExport;
 use App\Models\Warehouse;
 use App\Reports\ReportQueries;
+use App\Services\TreasuryService;
 use Illuminate\Http\Request;
 use Maatwebsite\Excel\Facades\Excel;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
@@ -38,6 +39,9 @@ class ReportExportController extends Controller
             'compras' => ['Compras por proveedor',
                 ['Proveedor' => null, 'Órdenes' => 'int', 'Total' => 'money', 'Abiertas' => 'int'],
                 $q->purchasesBySupplier()->map(fn ($r) => array_values($r))->all()],
+            'flujo' => ['Flujo de efectivo',
+                ['Mes' => null, 'Entradas' => 'money', 'Salidas' => 'money', 'Neto' => 'money'],
+                app(TreasuryService::class)->cashFlow($q->from, $q->to)->map(fn ($r) => [$r['label'], $r['income'], $r['expense'], $r['net']])->all()],
             default => abort(404),
         };
 
@@ -68,6 +72,7 @@ class ReportExportController extends Controller
             $user->can('ventas.ver') || $user->can('compras.ver') ? 'productos' : null,
             $user->can('inventario.ver') && $user->can('costos.ver') ? 'inventario' : null,
             $user->can('compras.ver') ? 'compras' : null,
+            $user->can('bancos.ver') ? 'flujo' : null,
         ]));
     }
 

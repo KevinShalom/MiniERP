@@ -5,6 +5,7 @@ namespace App\Livewire\Reports;
 use App\Http\Controllers\ReportExportController;
 use App\Models\Warehouse;
 use App\Reports\ReportQueries;
+use App\Services\TreasuryService;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
@@ -20,6 +21,7 @@ class Index extends Component
         'productos' => ['label' => 'Por producto', 'icon' => 'cube'],
         'inventario' => ['label' => 'Inventario valorizado', 'icon' => 'archive-box'],
         'compras' => ['label' => 'Compras por proveedor', 'icon' => 'truck'],
+        'flujo' => ['label' => 'Flujo de efectivo', 'icon' => 'building-library'],
     ];
 
     #[Url]
@@ -69,6 +71,7 @@ class Index extends Component
             'productos' => $q->salesByProduct(),
             'inventario' => $q->inventoryValuation(Warehouse::find($this->warehouse ?: null)),
             'compras' => $q->purchasesBySupplier(),
+            'flujo' => app(TreasuryService::class)->cashFlow($q->from, $q->to),
             default => abort(404),
         };
 
@@ -77,6 +80,7 @@ class Index extends Component
             'tabs' => array_intersect_key(self::TABS, array_flip($this->allowedTabs())),
             'warehouses' => Warehouse::orderBy('code')->get(),
             'showCosts' => auth()->user()->can('costos.ver'),
+            'byCategory' => $this->tab === 'flujo' ? $q->cashFlowByCategory() : collect(),
             'byWarehouse' => $this->tab === 'inventario' && ! $this->warehouse ? $q->valuationByWarehouse() : collect(),
         ]);
     }

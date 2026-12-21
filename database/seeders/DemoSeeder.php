@@ -3,8 +3,11 @@
 namespace Database\Seeders;
 
 use App\Enums\MovementType;
+use App\Models\BankAccount;
+use App\Models\BankTransaction;
 use App\Models\Category;
 use App\Models\Customer;
+use App\Models\PriceList;
 use App\Models\Product;
 use App\Models\ProductStock;
 use App\Models\PurchaseOrder;
@@ -19,10 +22,12 @@ use App\Services\PurchaseService;
 use App\Services\ReturnService;
 use App\Services\SaleService;
 use App\Services\TransferService;
+use App\Services\TreasuryService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Spatie\Activitylog\Models\Activity;
 
 /**
@@ -32,6 +37,9 @@ use Spatie\Activitylog\Models\Activity;
  */
 class DemoSeeder extends Seeder
 {
+    /** @var array<string, BankAccount> */
+    private array $bank = [];
+
     private const CATALOG = [
         'Herramienta manual' => [
             ['HER-001', 'Martillo de uña 16 oz', '27111602', 'H87', 189],
@@ -180,9 +188,18 @@ class DemoSeeder extends Seeder
             'email' => $c[1] === Customer::RFC_PUBLICO_GENERAL ? null : 'compras@'.strtolower(substr($c[1], 0, 4)).'.example.com',
         ]));
 
+        $this->createPriceLists($customers, $products);
+        $this->bank = [
+            'caja' => BankAccount::create(['name' => 'Caja general', 'type' => 'caja', 'opening_balance' => 5000, 'is_default' => true]),
+            'bbva' => BankAccount::create(['name' => 'BBVA Empresas', 'type' => 'banco', 'bank' => 'BBVA', 'last4' => '4821', 'opening_balance' => 185000, 'is_default' => true]),
+            'banorte' => BankAccount::create(['name' => 'Banorte Nómina', 'type' => 'banco', 'bank' => 'Banorte', 'last4' => '1093', 'opening_balance' => 12000]),
+        ];
+
         // ~6 meses de ventas
         $date = $start->copy();
         while ($date->lte(today())) {
+            $this->treasuryDay($date->copy(), $finance);
+
             // Reabasto quincenal: lo que esté por debajo de 3 veces el mínimo se pide a su proveedor
             if (in_array($date->day, [1, 16], true) && $date->lt(today()->subDays(7))) {
                 $this->replenish($date->copy()->setTime(9, 0), $purchases, $warehouse);
@@ -272,6 +289,9 @@ class DemoSeeder extends Seeder
 
         $this->createReturns($seller);
         $this->paySuppliers($finance);
+
+        // Lo de más de 5 días ya aparece en el estado de cuenta: conciliado. Lo reciente sigue pendiente.
+        BankTransaction::where('date', '<', today()->subDays(5)->toDateString())->update(['reconciled_at' => now()]);
 
         // Las altas del catálogo ocurrieron antes de empezar a operar
         Activity::where('event', 'created')->update(['created_at' => $start->copy()->subDays(2)->setTime(10, 0)]);
@@ -416,6 +436,10 @@ class DemoSeeder extends Seeder
         $customer = mt_rand(1, 100) <= 40 ? $customers[0] : $customers[mt_rand(1, $customers->count() - 1)];
         $isCompany = $customer->tax_regime === '601';
         $items = $this->randomItems($products, mt_rand(1, $isCompany ? 4 : 2), $isCompany ? 8 : 2);
+        // De vez en cuando el vendedor da un descuento por partida a una empresa (dentro de su tope).
+        if ($isCompany && mt_rand(1, 100) <= 20) {
+            $items[0]['discount_percent'] = [5, 5, 10][mt_rand(0, 2)];
+        }
 
         // Empresas se surten de la bodega; público en general del mostrador o la sucursal; personas físicas de la sucursal
         $store = $isCompany ? $this->wh['BOD'] : ($customer->rfc === Customer::RFC_PUBLICO_GENERAL ? $this->wh[mt_rand(1, 100) <= 60 ? 'MOS' : 'SUC'] : $this->wh['SUC']);
@@ -527,6 +551,67 @@ class DemoSeeder extends Seeder
             $purchases->receive($order, $order->items()->pluck('quantity', 'id')->all(), $warehouse, $at->copy()->addDays($supplier->lead_time_days)->setTime(11, 0));
             $order->forceFill(['created_at' => $at, 'updated_at' => $at])->saveQuietly();
         }
+    }
+
+    /**
+     * Gastos fijos y depósitos: renta, servicios, nómina quincenal, impuestos, comisiones
+     * y cada lunes el efectivo de la caja general se deposita al banco.
+     */
+    private function treasuryDay(Carbon $day, User $finance): void
+    {
+        $t = app(TreasuryService::class);
+        ['caja' => $caja, 'bbva' => $bbva, 'banorte' => $banorte] = $this->bank;
+        $month = ucfirst($day->translatedFormat('F'));
+
+        match (true) {
+            $day->day === 1 => $t->record($bbva, 'egreso', 4800, $day, 'renta', "Renta del local · {$month}", 'Transferencia', $finance),
+            $day->day === 6 => $t->record($bbva, 'egreso', mt_rand(700, 1300) + 599, $day, 'servicios', "CFE e internet · {$month}", null, $finance),
+            $day->day === 17 => $t->record($bbva, 'egreso', mt_rand(1400, 2600), $day, 'impuestos', "Pago provisional ISR e IVA · {$day->copy()->subMonth()->translatedFormat('F')}", 'SAT', $finance),
+            $day->day === 28 => $t->record($bbva, 'egreso', 348, $day, 'comisiones', 'Comisión por manejo de cuenta', null, $finance),
+            default => null,
+        };
+
+        // Nómina quincenal: se fondea la cuenta de nómina y de ahí se paga.
+        if ($day->day === 15 || $day->isLastOfMonth()) {
+            $id = (string) Str::uuid();
+            $t->record($bbva, 'egreso', 6000, $day, 'transferencia', 'Fondeo de nómina', user: $finance, transferId: $id);
+            $t->record($banorte, 'ingreso', 6000, $day, 'transferencia', 'Fondeo de nómina', user: $finance, transferId: $id);
+            $t->record($banorte, 'egreso', 5850, $day, 'nomina', 'Nómina quincenal · 2 colaboradores', 'Dispersión', $finance);
+        }
+
+        // Cada lunes se deposita al banco el efectivo de la caja general, dejando $3,000 de cambio.
+        if ($day->isMonday() && ($cash = $caja->balance($day->copy()->subDay())) > 5000) {
+            $id = (string) Str::uuid();
+            $amount = floor(($cash - 3000) / 100) * 100;
+            $t->record($caja, 'egreso', $amount, $day, 'transferencia', 'Depósito de efectivo al banco', user: $finance, transferId: $id);
+            $t->record($bbva, 'ingreso', $amount, $day, 'transferencia', 'Depósito de efectivo al banco', 'Ficha de depósito', $finance, transferId: $id);
+        }
+    }
+
+    /** Mayoreo para revendedores, precios de obra para constructoras y un descuento para escuelas. */
+    private function createPriceLists($customers, $products): void
+    {
+        $mayoreo = PriceList::create(['name' => 'Mayoreo', 'description' => 'Ferreterías y revendedores', 'discount_percent' => 5]);
+        $obra = PriceList::create(['name' => 'Constructoras', 'description' => 'Precio de obra para clientes con volumen', 'discount_percent' => 8]);
+        $escuelas = PriceList::create(['name' => 'Instituciones educativas', 'description' => 'Escuelas y universidades', 'discount_percent' => 3]);
+
+        // Escalones de mayoreo en lo que más rota (lo barato que se vende por pieza).
+        foreach ($products->filter(fn (Product $p) => (float) $p->price < 150)->take(8) as $p) {
+            $mayoreo->items()->create(['product_id' => $p->id, 'min_quantity' => 12, 'price' => round((float) $p->price * 0.88, 2)]);
+            $mayoreo->items()->create(['product_id' => $p->id, 'min_quantity' => 50, 'price' => round((float) $p->price * 0.82, 2)]);
+        }
+        foreach ($products->filter(fn (Product $p) => (float) $p->price >= 150)->take(5) as $p) {
+            $obra->items()->create(['product_id' => $p->id, 'min_quantity' => 1, 'price' => round((float) $p->price * 0.88, 2)]);
+        }
+
+        $byRfc = $customers->keyBy('rfc');
+        foreach (['FPA110920LM3', 'PAC190601RX9'] as $rfc) {
+            $byRfc[$rfc]?->update(['price_list_id' => $mayoreo->id]);
+        }
+        foreach (['CTB150312KJ4', 'RAR200118QW8', 'MIZ180705AB1'] as $rfc) {
+            $byRfc[$rfc]?->update(['price_list_id' => $obra->id]);
+        }
+        $byRfc['ETI050915GH6']?->update(['price_list_id' => $escuelas->id]);
     }
 
     private function randomItems($products, int $count, int $maxQty = 2): array

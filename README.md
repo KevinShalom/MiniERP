@@ -10,7 +10,7 @@
 ![Livewire](https://img.shields.io/badge/Livewire-4-FB70A9?logo=livewire&logoColor=white)
 ![PHP](https://img.shields.io/badge/PHP-8.2%2B-777BB4?logo=php&logoColor=white)
 ![Tailwind](https://img.shields.io/badge/Tailwind-4-06B6D4?logo=tailwindcss&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-160%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-186%20passing-brightgreen)
 ![Larastan](https://img.shields.io/badge/Larastan-nivel%205-blueviolet)
 
 [Funcionalidades](#-funcionalidades) · [Capturas](#-recorrido-por-la-app) · [Arquitectura](#-arquitectura) · [Instalación](#-instalación-local) · [API](#-api-rest) · [Pruebas](#-pruebas)
@@ -33,10 +33,13 @@
 | 🛒 | **Ventas** | Cotización en borrador → venta confirmada con **folio**. El stock se descuenta en una sola transacción: si un producto no alcanza, no se descuenta nada. Cancelar regresa el inventario. Buscador de productos con autocompletado, PDF de cotización y envío por correo. |
 | 🧮 | **Punto de venta** | Pantalla de mostrador: escanear o tocar productos, cobrar en efectivo (con cálculo de cambio), tarjeta o transferencia e **imprimir ticket de 80 mm**. Apertura de caja con fondo, entradas y retiros de efectivo y **corte de caja** con conteo de billetes y monedas, sobrante o faltante. Cada ticket es una venta real con folio, inventario y CFDI. |
 | ↩️ | **Devoluciones** | Devolución parcial de una venta: lo que está en buen estado regresa al almacén y lo dañado queda como merma. Genera una **nota de crédito CFDI 4.0 tipo E** relacionada con la factura (TipoRelacion 01), sellada y validada. El importe baja primero el saldo pendiente y el resto se reembolsa. Los reportes descuentan las devoluciones. |
+| 🏷️ | **Listas de precios y descuentos** | Listas como *Mayoreo* o *Constructoras* con un % general y **precios especiales por escalón** (por ejemplo $95 desde 1 pieza y $88 desde 12). Cada cliente tiene su lista y el precio sale solo en ventas y punto de venta: precio especial → % de la lista → precio base. Descuento por partida con **tope configurable para vendedores** (10 % por defecto); quien tiene el permiso de precios puede cambiar precios y dar más. El descuento viaja al **CFDI** (atributo `Descuento`) y a las notas de crédito. |
 | 💰 | **Cobranza** | Pagos parciales o totales, saldo por cliente y **antigüedad de saldos** (por vencer, 1–30, 31–60, +60 días). Los días de crédito del cliente definen vencimiento y método PUE/PPD. |
 | 💳 | **Cuentas por pagar** | Lo recibido de cada orden de compra se vuelve deuda con el proveedor, con vencimiento según sus días de crédito. Pagos parciales o totales, factura del proveedor, antigüedad (vence en 7 días, por vencer, vencido) y saldo por proveedor. |
+| 🏦 | **Caja y bancos** | Cuentas de banco y cajas con saldo al día. **Cada cobro, pago a proveedor, corte de caja y reembolso crea su movimiento solo**, en la cuenta que corresponde a la forma de pago. Gastos (renta, nómina, servicios, impuestos), transferencias entre cuentas, **conciliación** contra el estado de cuenta y reporte de **flujo de efectivo** por mes y por categoría. De las cuentas solo se guardan los últimos 4 dígitos. |
 | 🧾 | **CFDI 4.0** | XML de la factura (tipo I), de la **nota de crédito (tipo E)** y del **complemento de pago REP 2.0**, **validados contra los XSD oficiales del SAT** y **sellados con el CSD de pruebas del SAT** (cadena original con el XSLT oficial + firma RSA-SHA256). Solo falta el timbre de un PAC para tener validez fiscal. |
-| 📈 | **Reportes** | Ventas por mes, por cliente y **margen por producto** (con el costo real al momento de vender), inventario valorizado y compras por proveedor. Todo se **exporta a Excel** con formato. |
+| 📈 | **Reportes** | Ventas por mes, por cliente y **margen por producto** (con el costo real al momento de vender), inventario valorizado, compras por proveedor y flujo de efectivo. Todo se **exporta a Excel** con formato. |
+| 📥 | **Importar desde Excel** | Carga de **productos, clientes o existencias iniciales** con plantilla descargable. Antes de guardar muestra qué pasará con cada fila (nuevo, se actualiza, sin cambios) y **los errores por fila**: RFC inválido, claves del SAT inexistentes, SKU repetido o almacén sin acceso. Nada se guarda hasta confirmar, y todo entra en una transacción. |
 | 🕵️ | **Bitácora** | Quién creó, editó, confirmó, canceló, cobró o recibió cada cosa y cuándo, con el antes y después de cada cambio. |
 | 📊 | **Dashboard** | Ventas del mes vs. mismo periodo anterior, cartera vencida, valor del inventario, ventas de 6 meses y productos más vendidos. |
 | 🔐 | **Roles y permisos** | **Por jerarquía**: el administrador crea roles con nombre y color, los ordena por jerarquía y a cada persona le da uno o varios (sus permisos se suman). Nadie puede dar, quitar ni editar roles a su nivel o arriba, ni otorgar permisos que no tiene. Todos tienen el rol base `@todos`. Cada módulo separa *ver* de *gestionar*, hay un permiso aparte para **costos y márgenes** y los usuarios pueden quedar **limitados a sus almacenes**. Menú, botones, rutas, acciones de Livewire y API respetan los permisos. |
@@ -106,6 +109,15 @@ Cada persona entra con su correo y contraseña. No hay registro abierto: el admi
 </tr>
 </table>
 
+### Listas de precios y descuentos
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/49-listas-de-precios.png" alt="Listas de precios"><br><sub><b>Listas de precios</b>: % general, precios especiales por escalón con ahorro y margen, y los clientes que usan cada lista.</sub></td>
+<td width="50%"><img src="docs/screenshots/50-venta-con-descuento.png" alt="Venta con descuento"><br><sub><b>Venta con descuento</b>: precio de lista, % de descuento por partida y descuento total, igual en el PDF y en el CFDI.</sub></td>
+</tr>
+</table>
+
 ### Punto de venta y corte de caja
 
 <table>
@@ -138,6 +150,19 @@ Cada persona entra con su correo y contraseña. No hay registro abierto: el admi
 <tr>
 <td width="50%"><img src="docs/screenshots/35-cuentas-por-pagar.png" alt="Cuentas por pagar"><br><sub><b>Antigüedad</b> de lo que se debe a proveedores y saldo por proveedor (vencido en rojo).</sub></td>
 <td width="50%"><img src="docs/screenshots/36-pago-proveedor.png" alt="Pago a proveedor"><br><sub><b>Pago a proveedor</b> con referencia y factura del proveedor; no permite pagar más de lo recibido.</sub></td>
+</tr>
+</table>
+
+### Caja y bancos
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/51-caja-y-bancos.png" alt="Caja y bancos"><br><sub><b>Saldos por cuenta</b>, flujo de 6 meses y movimientos con su origen (venta, pago, corte) y conciliación.</sub></td>
+<td width="50%"><img src="docs/screenshots/52-registrar-gasto.png" alt="Registrar gasto"><br><sub><b>Registrar gasto</b> por categoría; no deja sacar más de lo que hay en la cuenta.</sub></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/53-flujo-de-efectivo.png" alt="Flujo de efectivo"><br><sub><b>Flujo de efectivo</b> por mes y por categoría, exportable a Excel.</sub></td>
+<td><img src="docs/screenshots/54-importar-excel.png" alt="Importar desde Excel"><br><sub><b>Importar desde Excel</b>: vista previa con el resultado y los errores de cada fila antes de guardar.</sub></td>
 </tr>
 </table>
 
@@ -260,6 +285,9 @@ app/
 │   ├── PayablesService           Pagos a proveedores sobre lo recibido
 │   ├── ReturnService             Devolución parcial → nota de crédito, regreso a almacén o merma
 │   ├── CashRegisterService       Apertura de caja, cobro en mostrador, retiros y corte
+│   ├── PriceResolver             Precio especial por escalón → % de la lista → precio base
+│   ├── TreasuryService           Movimientos de caja y bancos, transferencias, conciliación y flujo
+│   ├── Import/ImportService      Excel → vista previa validada por fila → guardado en transacción
 │   ├── CfdiXmlBuilder            Venta → XML CFDI 4.0 tipo I
 │   ├── CreditNoteXmlBuilder      Nota de crédito → XML CFDI 4.0 tipo E
 │   ├── PaymentComplementBuilder  Pago → XML REP (Pagos 2.0)
@@ -286,6 +314,9 @@ app/
 - **Permisos en un solo lugar.** `Support\Permissions` define el catálogo, qué permiso implica otro y los roles base; el seeder, el editor de roles y las pruebas leen de ahí. Las restricciones por almacén se validan también en los servicios que llama la API.
 - **Una venta de mostrador es una venta normal.** El punto de venta llama a `SaleService` (folio, inventario, pago PUE) y solo agrega el turno de caja, así el corte cuadra con ventas, kardex y bitácora.
 - **La nota de crédito no reescribe la venta.** Guarda su propio importe, lo aplica primero al saldo (`credited_total`) y los reportes la restan en el mes en que se emite; el REP considera las notas previas al calcular el saldo anterior.
+- **El precio lo decide el servidor.** `PriceResolver` calcula el precio con la lista del cliente y `SaleService` ignora el precio que manda un vendedor sin permiso y recorta su descuento al tope, aunque alguien manipule la petición.
+- **La tesorería se alimenta sola.** Cobros, pagos, cortes y reembolsos llaman a `TreasuryService` dentro de su misma transacción, con el documento como origen (relación polimórfica). Las ventas de mostrador no entran una por una: el corte deposita el efectivo neto en la caja y lo cobrado con tarjeta en el banco.
+- **Importar en dos pasos.** `ImportService` primero analiza todo el archivo sin escribir nada; solo si ninguna fila tiene error guarda, en una transacción y usando los mismos servicios (las existencias entran por `InventoryService`, así quedan en el kardex).
 - **Montos redondeados por partida**, como lo pide el SAT, para que `SubTotal + Impuestos = Total` en el XML.
 
 ### Modelo de datos
@@ -313,6 +344,10 @@ erDiagram
     purchase_orders ||--o{ supplier_payments : "se paga"
     cash_sessions ||--o{ sales : "tickets"
     cash_sessions ||--o{ cash_movements : "entradas / retiros"
+    price_lists ||--o{ price_list_items : "precios por escalón"
+    price_lists ||--o{ customers : asigna
+    bank_accounts ||--o{ bank_transactions : movimientos
+    bank_transactions }o--o| payments : "origen (polimórfico)"
     users ||--o{ sales : registra
     users }o--o{ warehouses : "opera en"
 
@@ -380,7 +415,7 @@ Abre http://127.0.0.1:8000 y entra con cualquiera de estas cuentas:
 | Gerente | `gerente@minierp.test` | `password` |
 | Vendedor **y** Cajero, solo sucursal SUC | `sucursal@minierp.test` | `password` |
 
-> Con `APP_DEMO=true` aparece un aviso de demo, los roles base quedan de solo lectura y `php artisan minierp:reset-demo` restaura los datos (se programa cada noche). El registro abierto está apagado; se activa con `MINIERP_REGISTRATION=true` y quien se registra entra solo con `@todos` hasta que un administrador le dé roles.
+> Con `APP_DEMO=true` aparece un aviso de demo, los roles base quedan de solo lectura y `php artisan minierp:reset-demo` restaura los datos (se programa cada noche). El registro abierto está apagado; se activa con `MINIERP_REGISTRATION=true` y quien se registra entra solo con `@todos` hasta que un administrador le dé roles. El tope de descuento para vendedores se cambia con `MINIERP_MAX_DESCUENTO` (10 por defecto).
 
 ### Docker (MySQL)
 
@@ -423,7 +458,7 @@ curl -X POST http://127.0.0.1:8000/api/sales \
 php artisan test
 ```
 
-**160 pruebas** cubren:
+**186 pruebas** cubren:
 
 - Kardex, costo promedio ponderado y ajustes por conteo
 - Flujo de ventas: totales con IVA, confirmación, **rollback por stock insuficiente**, cancelación y pagos que exceden el saldo
@@ -436,6 +471,9 @@ php artisan test
 - Roles por jerarquía: `@todos` automático, permisos que se suman entre varios roles, jerarquía (no administrar roles ni usuarios a tu nivel o arriba, no otorgar permisos que no tienes), crear, duplicar, reordenar y borrar roles, miembros; login por correo; costos ocultos en pantalla y en Excel, usuarios limitados a sus almacenes en Livewire y API
 - Cuentas por pagar: deuda sobre lo recibido, vencimiento, pagos parciales, no pagar de más
 - Devoluciones: regreso a almacén y merma, aplicación al saldo o reembolso, XML tipo E válido contra el XSD (también a público en general), REP con notas previas y reportes netos
+- Listas de precios: escalones, % general, precio base sin lista, tope de descuento para vendedores, precio que no se puede alterar sin permiso y `Descuento` en el CFDI validado contra el XSD
+- Caja y bancos: movimientos automáticos de cobros, pagos, cortes y reembolsos, transferencias, no sobregirar, conciliación y flujo de efectivo
+- Importar desde Excel: crear y actualizar productos, errores por fila (RFC, claves SAT, SKU repetido, columnas faltantes), existencias por almacén, almacenes sin acceso y permisos por tipo
 - Punto de venta: cobro con cambio, una caja por cajero, retiros, reembolsos en efectivo, corte con sobrante o faltante, tickets y permisos de supervisor
 
 En cada push GitHub Actions corre las pruebas, **Larastan nivel 5** y Laravel Pint. La imagen Docker se probó con MySQL 8.4.
@@ -458,8 +496,9 @@ Permisos validados en rutas y en cada acción de Livewire, consultas parametriza
 - [x] Cuentas por pagar
 - [x] Punto de venta con corte de caja
 - [x] Roles personalizados, permiso de costos y usuarios por almacén
-- [ ] Listas de precios y descuentos
-- [ ] Caja y bancos (flujo de efectivo)
+- [x] Listas de precios y descuentos
+- [x] Caja y bancos (flujo de efectivo)
+- [x] Importar productos, clientes y existencias desde Excel
 - [x] Multialmacén con traspasos y ubicaciones
 - [ ] Lotes, caducidades y escaneo de códigos de barras (WMS)
 

@@ -3,6 +3,7 @@
 namespace App\Reports;
 
 use App\Enums\PurchaseStatus;
+use App\Models\BankTransaction;
 use App\Models\CreditNote;
 use App\Models\Product;
 use App\Models\ProductStock;
@@ -187,5 +188,29 @@ class ReportQueries
             ->map(fn ($r) => [
                 'name' => $r->name, 'count' => (int) $r->count, 'total' => (float) $r->total, 'open' => (int) $r->open_orders,
             ]);
+    }
+
+    /**
+     * Entradas y salidas de dinero por categoría (sin transferencias entre cuentas propias).
+     *
+     * @return Collection<int, array{category:string, label:string, type:string, count:int, total:float}>
+     */
+    public function cashFlowByCategory(): Collection
+    {
+        return DB::table('bank_transactions')
+            ->whereBetween('date', [$this->from->copy()->startOfDay()->toDateTimeString(), $this->to->copy()->endOfDay()->toDateTimeString()])
+            ->where('category', '!=', 'transferencia')
+            ->selectRaw('category, type, COUNT(*) as n, SUM(amount) as total')
+            ->groupBy('category', 'type')
+            ->get()
+            ->map(fn ($r) => [
+                'category' => (string) $r->category,
+                'label' => BankTransaction::CATEGORIES[$r->category][0] ?? (string) $r->category,
+                'type' => (string) $r->type,
+                'count' => (int) $r->n,
+                'total' => round((float) $r->total, 2),
+            ])
+            ->sortBy([['type', 'desc'], ['total', 'desc']])
+            ->values();
     }
 }

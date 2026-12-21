@@ -54,8 +54,11 @@ class ReturnService
                     throw new BusinessRuleException("De {$item->product->sku} se pueden devolver como máximo {$item->returnable()} piezas.");
                 }
 
-                $subtotal = round($qty * (float) $item->unit_price, 2);
-                $rows[] = [$item, $qty, $subtotal, round($subtotal * (float) $item->tax_rate, 2), (bool) ($lines[$item->id]['restock'] ?? true)];
+                // Se devuelve al precio con el descuento que tuvo la partida.
+                $gross = round($qty * (float) $item->unit_price, 2);
+                $discount = round($gross * (float) $item->discount_percent / 100, 2);
+                $subtotal = round($gross - $discount, 2);
+                $rows[] = [$item, $qty, $subtotal, round($subtotal * (float) $item->tax_rate, 2), (bool) ($lines[$item->id]['restock'] ?? true), $discount];
             }
 
             if ($rows === []) {
@@ -95,13 +98,14 @@ class ReturnService
             $note->folio = 'NC-'.str_pad((string) $note->id, 6, '0', STR_PAD_LEFT);
             $note->save();
 
-            foreach ($rows as [$item, $qty, $lineSubtotal, $lineTax, $restock]) {
+            foreach ($rows as [$item, $qty, $lineSubtotal, $lineTax, $restock, $lineDiscount]) {
                 $note->items()->create([
                     'sale_item_id' => $item->id,
                     'product_id' => $item->product_id,
                     'description' => $item->description,
                     'quantity' => $qty,
                     'unit_price' => $item->unit_price,
+                    'discount' => $lineDiscount,
                     'unit_cost' => $item->unit_cost,
                     'tax_rate' => $item->tax_rate,
                     'subtotal' => $lineSubtotal,
@@ -129,6 +133,11 @@ class ReturnService
 
             $sale->credited_total = round((float) $sale->credited_total + $applied, 2);
             $sale->save();
+
+            // Reembolso que no salió de una caja abierta: sale de caja general o del banco.
+            if ($refunded > 0 && $note->cash_session_id === null && ($account = app(TreasuryService::class)->defaultAccountFor((string) $refundForm))) {
+                app(TreasuryService::class)->record($account, 'egreso', $refunded, $at, 'reembolso', "Reembolso {$note->folio} · {$sale->customer->name}", user: $user, source: $note);
+            }
 
             AuditLog::record($note, 'creado', "Nota de crédito {$note->folio} por \$".number_format($total, 2)." sobre {$sale->folio}"
                 .($refunded > 0 ? ' (reembolso $'.number_format($refunded, 2).')' : ''), $user, ['motivo' => $reason], $at);

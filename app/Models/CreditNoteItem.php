@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class CreditNoteItem extends Model
 {
     protected $fillable = [
-        'sale_item_id', 'product_id', 'description', 'quantity', 'unit_price', 'unit_cost', 'tax_rate', 'subtotal', 'tax', 'restock',
+        'sale_item_id', 'product_id', 'description', 'quantity', 'unit_price', 'discount', 'unit_cost', 'tax_rate', 'subtotal', 'tax', 'restock',
     ];
 
     protected function casts(): array
@@ -16,6 +16,7 @@ class CreditNoteItem extends Model
         return [
             'quantity' => 'integer',
             'unit_price' => 'decimal:2',
+            'discount' => 'decimal:2',
             'unit_cost' => 'decimal:2',
             'tax_rate' => 'decimal:4',
             'subtotal' => 'decimal:2',

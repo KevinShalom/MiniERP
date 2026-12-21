@@ -34,7 +34,8 @@ class CreditNoteXmlBuilder
             'Fecha' => $note->issued_at->format('Y-m-d\TH:i:s'),
             // Si se reembolsó dinero se usa esa forma; si solo bajó el saldo, es compensación.
             'FormaPago' => (float) $note->refunded_total > 0 ? (string) $note->refund_form : self::FORMA_COMPENSACION,
-            'SubTotal' => $this->amount($note->subtotal),
+            'SubTotal' => $this->amount((float) $note->subtotal + (float) $note->items->sum('discount')),
+        ] + ((float) $note->items->sum('discount') > 0 ? ['Descuento' => $this->amount($note->items->sum('discount'))] : []) + [
             'Moneda' => 'MXN',
             'Total' => $this->amount($note->total),
             'TipoDeComprobante' => 'E',
@@ -54,7 +55,8 @@ class CreditNoteXmlBuilder
             'unidad' => $item->product->sat_unit_key,
             'descripcion' => 'Devolución: '.$item->description,
             'valor_unitario' => $item->unit_price,
-            'importe' => $item->subtotal,
+            'importe' => round((float) $item->subtotal + (float) $item->discount, 2),
+            'descuento' => $item->discount,
             'iva' => $item->tax,
             'tasa' => $item->tax_rate,
         ]), $note->tax);

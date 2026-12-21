@@ -11,6 +11,7 @@ use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\Warehouse;
 use App\Services\CashRegisterService;
+use App\Services\PriceResolver;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
@@ -283,12 +284,17 @@ class Terminal extends Component
 
         $products->load('stocks');
         $cartProducts = Product::whereIn('id', array_keys($this->cart))->get()->keyBy('id');
-        $lines = collect($this->cart)->map(function ($qty, $id) use ($cartProducts) {
+        // El precio sale de la lista del cliente elegido (mayoreo incluido), igual que al cobrar.
+        $customer = Customer::with('priceList')->find($this->customerId);
+        $resolver = app(PriceResolver::class);
+        $lines = collect($this->cart)->filter(fn ($qty, $id) => $cartProducts->has($id))->map(function ($qty, $id) use ($cartProducts, $customer, $resolver) {
             $p = $cartProducts->get($id);
-            $subtotal = round($qty * (float) $p->price, 2);
+            $price = $resolver->resolve($p, $customer, $qty);
+            $subtotal = round($qty * $price['price'], 2);
 
-            return ['product' => $p, 'qty' => $qty, 'subtotal' => $subtotal, 'tax' => round($subtotal * (float) $p->tax_rate, 2)];
-        })->filter(fn ($l) => $l['product'] !== null);
+            return ['product' => $p, 'qty' => $qty, 'unit' => round($price['price'] * (1 + (float) $p->tax_rate), 2), 'special' => $price['price'] < $price['base'], 'source' => $price['source'],
+                'subtotal' => $subtotal, 'tax' => round($subtotal * (float) $p->tax_rate, 2)];
+        });
 
         $subtotal = $lines->sum('subtotal');
         $tax = $lines->sum('tax');

@@ -86,7 +86,15 @@
                                     <div class="text-xs text-amber-600">−{{ $item->returned_quantity }} devueltas</div>
                                 @endif
                             </flux:table.cell>
-                            <flux:table.cell align="end" class="tabular-nums">{{ Money::format($item->unit_price) }}</flux:table.cell>
+                            <flux:table.cell align="end" class="tabular-nums">
+                                {{ Money::format($item->unit_price) }}
+                                @if ($item->list_price !== null && (float) $item->unit_price < (float) $item->list_price)
+                                    <div class="text-xs text-zinc-400 line-through">{{ Money::format($item->list_price) }}</div>
+                                @endif
+                                @if ((float) $item->discount_percent > 0)
+                                    <div class="text-xs text-emerald-600">−{{ rtrim(rtrim(number_format((float) $item->discount_percent, 2), '0'), '.') }}%</div>
+                                @endif
+                            </flux:table.cell>
                             <flux:table.cell align="end" class="tabular-nums">{{ Money::format($item->tax) }}</flux:table.cell>
                             <flux:table.cell align="end" class="tabular-nums">{{ Money::format($item->subtotal) }}</flux:table.cell>
                         </flux:table.row>
@@ -96,6 +104,10 @@
 
             <div class="flex justify-end">
                 <dl class="w-64 space-y-1 text-sm">
+                    @if ((float) $sale->discount > 0)
+                        <div class="flex justify-between"><dt class="text-zinc-500">Importe</dt><dd class="tabular-nums">{{ Money::format((float) $sale->subtotal + (float) $sale->discount) }}</dd></div>
+                        <div class="flex justify-between text-emerald-600"><dt>Descuento</dt><dd class="tabular-nums">−{{ Money::format($sale->discount) }}</dd></div>
+                    @endif
                     <div class="flex justify-between"><dt class="text-zinc-500">Subtotal</dt><dd class="tabular-nums">{{ Money::format($sale->subtotal) }}</dd></div>
                     <div class="flex justify-between"><dt class="text-zinc-500">IVA</dt><dd class="tabular-nums">{{ Money::format($sale->tax) }}</dd></div>
                     <div class="flex justify-between border-t border-zinc-200 pt-1 text-base font-semibold dark:border-zinc-700"><dt>Total</dt><dd class="tabular-nums">{{ Money::format($sale->total) }}</dd></div>
@@ -226,13 +238,21 @@
                 <flux:subheading>Saldo pendiente: {{ Money::format($sale->balance()) }}</flux:subheading>
             </div>
             <flux:input wire:model="amount" type="number" step="0.01" min="0.01" label="Monto" icon="currency-dollar" />
-            <flux:select wire:model="payment_form" label="Forma de pago">
+            <flux:select wire:model.live="payment_form" label="Forma de pago">
                 @foreach (config('sat.formas_pago') as $key => $label)
                     @if ($key !== '99')
                         <flux:select.option :value="$key">{{ $key }} · {{ $label }}</flux:select.option>
                     @endif
                 @endforeach
             </flux:select>
+            @php $bankAccounts = \App\Models\BankAccount::active()->orderBy('type')->get(); @endphp
+            @if ($bankAccounts->isNotEmpty())
+                <flux:select wire:model="bank_account_id" label="Entra a la cuenta">
+                    @foreach ($bankAccounts as $ba)
+                        <flux:select.option :value="$ba->id">{{ $ba->label() }}</flux:select.option>
+                    @endforeach
+                </flux:select>
+            @endif
             <flux:input wire:model="paid_at" type="date" label="Fecha de pago" />
             <flux:input wire:model="reference" label="Referencia" placeholder="Folio de transferencia, voucher…" />
             <div class="flex justify-end gap-2">

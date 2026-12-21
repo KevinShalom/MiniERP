@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Spatie\Activitylog\LogOptions;
@@ -18,6 +19,12 @@ class Customer extends Model
     use HasFactory, LogsActivity, SoftDeletes;
 
     /** RFC genérico del SAT para ventas a público en general. */
+    /** @return BelongsTo<PriceList, $this> */
+    public function priceList(): BelongsTo
+    {
+        return $this->belongsTo(PriceList::class);
+    }
+
     public const RFC_PUBLICO_GENERAL = 'XAXX010101000';
 
     /** Cliente genérico del mostrador; se crea si no existe. */
@@ -33,7 +40,7 @@ class Customer extends Model
     }
 
     protected $fillable = [
-        'name', 'rfc', 'email', 'phone', 'tax_regime', 'zip_code', 'cfdi_use', 'credit_days',
+        'name', 'rfc', 'email', 'phone', 'tax_regime', 'zip_code', 'cfdi_use', 'credit_days', 'price_list_id',
     ];
 
     protected function casts(): array

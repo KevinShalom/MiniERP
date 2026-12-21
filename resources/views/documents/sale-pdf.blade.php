@@ -57,6 +57,7 @@
                 <th class="right">Cant.</th>
                 <th>Unidad</th>
                 <th class="right">P. unitario</th>
+                @if ((float) $sale->discount > 0)<th class="right">Descuento</th>@endif
                 <th class="right">Importe</th>
             </tr>
         </thead>
@@ -69,6 +70,7 @@
                     <td class="right">{{ $item->quantity }}</td>
                     <td>{{ $item->product->sat_unit_key }}</td>
                     <td class="right">{{ Money::format($item->unit_price) }}</td>
+                    @if ((float) $sale->discount > 0)<td class="right">{{ (float) $item->discount > 0 ? '−'.Money::format($item->discount) : '' }}</td>@endif
                     <td class="right">{{ Money::format($item->subtotal) }}</td>
                 </tr>
             @endforeach
@@ -76,6 +78,10 @@
     </table>
 
     <table class="totals" style="width: 40%; margin-left: 60%; margin-top: 10px;">
+        @if ((float) $sale->discount > 0)
+            <tr><td>Importe</td><td class="right">{{ Money::format((float) $sale->subtotal + (float) $sale->discount) }}</td></tr>
+            <tr><td>Descuento</td><td class="right">−{{ Money::format($sale->discount) }}</td></tr>
+        @endif
         <tr><td>Subtotal</td><td class="right">{{ Money::format($sale->subtotal) }}</td></tr>
         <tr><td>IVA trasladado</td><td class="right">{{ Money::format($sale->tax) }}</td></tr>
         <tr class="total-row"><td>Total</td><td class="right">{{ Money::format($sale->total) }}</td></tr>

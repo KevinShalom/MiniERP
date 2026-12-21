@@ -25,6 +25,7 @@ final class Permissions
             'ventas.ver' => 'Ver ventas, clientes y descargar PDF/XML',
             'ventas.gestionar' => 'Cotizar, facturar, cancelar y editar clientes',
             'devoluciones.gestionar' => 'Registrar devoluciones y notas de crédito',
+            'precios.gestionar' => 'Listas de precios y descuentos sin límite',
         ],
         'Punto de venta' => [
             'pos.usar' => 'Vender en mostrador y hacer su propio corte de caja',
@@ -37,6 +38,8 @@ final class Permissions
         'Finanzas' => [
             'cobranza.gestionar' => 'Registrar cobros de clientes',
             'pagos.gestionar' => 'Cuentas por pagar y pagos a proveedores',
+            'bancos.ver' => 'Ver cuentas, movimientos y flujo de efectivo',
+            'bancos.gestionar' => 'Registrar gastos, transferencias y conciliar',
         ],
         'Datos sensibles' => [
             'costos.ver' => 'Ver costos, márgenes y valor del inventario',
@@ -58,12 +61,14 @@ final class Permissions
         'ventas.ver' => ['productos.ver'],
         'ventas.gestionar' => ['ventas.ver', 'productos.ver'],
         'devoluciones.gestionar' => ['ventas.ver', 'productos.ver'],
+        'precios.gestionar' => ['ventas.ver', 'productos.ver'],
         'pos.usar' => ['productos.ver'],
         'caja.supervisar' => ['productos.ver'],
         'compras.ver' => ['productos.ver'],
         'compras.gestionar' => ['compras.ver', 'productos.ver'],
         'cobranza.gestionar' => ['ventas.ver', 'productos.ver'],
         'pagos.gestionar' => ['compras.ver', 'productos.ver'],
+        'bancos.gestionar' => ['bancos.ver'],
     ];
 
     /** Roles base: no se pueden borrar ni renombrar desde la interfaz. */
@@ -75,8 +80,8 @@ final class Permissions
             'label' => 'Gerente',
             'description' => 'Ve y opera todo el negocio, pero no administra usuarios.',
             'permissions' => [
-                'productos.gestionar', 'inventario.gestionar', 'ventas.gestionar', 'devoluciones.gestionar',
-                'pos.usar', 'caja.supervisar', 'compras.gestionar', 'cobranza.gestionar', 'pagos.gestionar',
+                'productos.gestionar', 'inventario.gestionar', 'ventas.gestionar', 'devoluciones.gestionar', 'precios.gestionar',
+                'pos.usar', 'caja.supervisar', 'compras.gestionar', 'cobranza.gestionar', 'pagos.gestionar', 'bancos.gestionar',
                 'costos.ver', 'reportes.ver', 'bitacora.ver',
             ],
         ],
@@ -105,15 +110,15 @@ final class Permissions
             'color' => 'emerald',
             'position' => 6,
             'label' => 'Finanzas',
-            'description' => 'Cobranza, cuentas por pagar, cortes de caja y reportes. No toca inventario.',
-            'permissions' => ['ventas.ver', 'compras.ver', 'cobranza.gestionar', 'pagos.gestionar', 'caja.supervisar', 'costos.ver', 'reportes.ver'],
+            'description' => 'Cobranza, cuentas por pagar, caja y bancos, cortes y reportes. No toca inventario.',
+            'permissions' => ['ventas.ver', 'compras.ver', 'cobranza.gestionar', 'pagos.gestionar', 'bancos.gestionar', 'caja.supervisar', 'costos.ver', 'reportes.ver'],
         ],
         'consulta' => [
             'color' => 'zinc',
             'position' => 2,
             'label' => 'Consulta',
             'description' => 'Solo lectura de todo, para socios o auditores.',
-            'permissions' => ['productos.ver', 'inventario.ver', 'ventas.ver', 'compras.ver', 'caja.supervisar', 'costos.ver', 'reportes.ver', 'bitacora.ver'],
+            'permissions' => ['productos.ver', 'inventario.ver', 'ventas.ver', 'compras.ver', 'caja.supervisar', 'bancos.ver', 'costos.ver', 'reportes.ver', 'bitacora.ver'],
         ],
         // Lo tienen todos los usuarios y siempre está hasta abajo en la jerarquía.
         self::EVERYONE => [

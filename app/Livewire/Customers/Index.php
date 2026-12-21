@@ -4,6 +4,7 @@ namespace App\Livewire\Customers;
 
 use App\Livewire\Concerns\HasFlashMessages;
 use App\Models\Customer;
+use App\Models\PriceList;
 use App\Models\Sale;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
@@ -44,6 +45,8 @@ class Index extends Component
 
     public int $credit_days = 0;
 
+    public ?string $price_list_id = null;
+
     public function mount(): void
     {
         $this->authorize('ventas.ver');
@@ -58,7 +61,7 @@ class Index extends Component
     {
         $this->authorize('ventas.gestionar');
         $this->resetValidation();
-        $this->reset(['editingId', 'name', 'rfc', 'email', 'phone', 'tax_regime', 'zip_code', 'cfdi_use', 'credit_days']);
+        $this->reset(['editingId', 'name', 'rfc', 'email', 'phone', 'tax_regime', 'zip_code', 'cfdi_use', 'credit_days', 'price_list_id']);
         $this->showForm = true;
     }
 
@@ -68,6 +71,7 @@ class Index extends Component
         $this->resetValidation();
         $this->editingId = $customer->id;
         $this->fill($customer->only(['name', 'rfc', 'email', 'phone', 'tax_regime', 'zip_code', 'cfdi_use', 'credit_days']));
+        $this->price_list_id = $customer->price_list_id ? (string) $customer->price_list_id : null;
         $this->showForm = true;
     }
 
@@ -85,6 +89,7 @@ class Index extends Component
             'zip_code' => ['required', 'digits:5'],
             'cfdi_use' => ['required', Rule::in(array_keys(config('sat.usos_cfdi')))],
             'credit_days' => ['required', 'integer', 'min:0', 'max:180'],
+            'price_list_id' => ['nullable', 'exists:price_lists,id'],
         ], [
             'rfc.regex' => 'El RFC no tiene un formato válido (ej. XAXX010101000 o ABC010203XY1).',
         ], [
@@ -93,6 +98,11 @@ class Index extends Component
             'credit_days' => 'días de crédito',
         ]);
 
+        // La lista de precios solo la cambia quien administra precios.
+        if (! auth()->user()->can('precios.gestionar')) {
+            unset($data['price_list_id']);
+        }
+
         Customer::updateOrCreate(['id' => $this->editingId], $data);
         $this->success($this->editingId ? 'Cliente actualizado.' : 'Cliente creado.');
         $this->showForm = false;
@@ -100,7 +110,7 @@ class Index extends Component
 
     public function render()
     {
-        $customers = Customer::query()
+        $customers = Customer::query()->with('priceList')
             ->addSelect(['balance' => Sale::query()
                 ->selectRaw('COALESCE(SUM(total - paid_total - credited_total), 0)')
                 ->whereColumn('customer_id', 'customers.id')
@@ -111,6 +121,6 @@ class Index extends Component
             ->orderBy('name')
             ->paginate(12);
 
-        return view('livewire.customers.index', ['customers' => $customers]);
+        return view('livewire.customers.index', ['customers' => $customers, 'priceLists' => PriceList::active()->orderBy('name')->get()]);
     }
 }

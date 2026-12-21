@@ -21,7 +21,7 @@ class Index extends Component
         'traspasos' => 'Traspasos', 'almacenes' => 'Almacenes',
         'productos' => 'Productos', 'clientes' => 'Clientes', 'proveedores' => 'Proveedores',
         'devoluciones' => 'Devoluciones', 'cuentas-por-pagar' => 'Cuentas por pagar', 'caja' => 'Punto de venta',
-        'usuarios' => 'Usuarios y roles',
+        'usuarios' => 'Usuarios y roles', 'precios' => 'Listas de precios', 'bancos' => 'Caja y bancos', 'importaciones' => 'Importaciones',
     ];
 
     public const EVENT_LABELS = [

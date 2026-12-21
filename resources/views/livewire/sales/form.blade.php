@@ -46,23 +46,36 @@
                 <flux:button size="sm" icon="plus" wire:click="addItem">Agregar línea</flux:button>
             </div>
 
+            <div class="hidden gap-3 border-b border-zinc-100 px-5 py-2 text-xs font-medium text-zinc-500 md:grid md:grid-cols-12 dark:border-zinc-800">
+                <span class="md:col-span-5">Producto</span><span class="md:col-span-1">Cant.</span><span class="md:col-span-2">Precio s/IVA</span><span class="md:col-span-2">Desc. %</span><span class="text-right md:col-span-2">Importe</span>
+            </div>
             <div class="divide-y divide-zinc-100 dark:divide-zinc-800">
                 @foreach ($items as $i => $item)
                     <div class="grid items-start gap-3 px-5 py-3 md:grid-cols-12" wire:key="item-{{ $item['uid'] }}">
-                        <div class="md:col-span-6">
+                        <div class="md:col-span-5">
                             <livewire:product-picker wire:model.live="items.{{ $i }}.product_id" context="sale" :warehouse-id="$warehouse_id" :invalid="$errors->has('items.'.$i.'.product_id')" :key="'sale-picker-'.$item['uid']" />
                             @error("items.$i.product_id") <flux:text class="mt-1 text-xs !text-red-600">{{ $message }}</flux:text> @enderror
+                            @if ($item['source'] ?? null)
+                                <div class="mt-1 flex items-center gap-1 text-xs text-zinc-500">
+                                    <flux:icon name="tag" variant="micro" /> {{ $item['source'] }}@if ($item['manual'] ?? false) · <span class="text-amber-600">precio capturado a mano</span>@endif
+                                </div>
+                            @endif
                             @if ($t['lines'][$i]['short'] ?? false)
                                 <flux:text class="mt-1 text-xs !text-amber-600">En este almacén solo hay {{ $t['lines'][$i]['stock'] }}: traspasa mercancía o surte desde otro almacén.</flux:text>
                             @endif
                         </div>
-                        <div class="md:col-span-2">
+                        <div class="md:col-span-1">
                             <flux:input type="number" min="1" wire:model.live.debounce.400ms="items.{{ $i }}.quantity" aria-label="Cantidad" />
                             @error("items.$i.quantity") <flux:text class="mt-1 text-xs !text-red-600">{{ $message }}</flux:text> @enderror
                         </div>
                         <div class="md:col-span-2">
-                            <flux:input type="number" step="0.01" min="0" wire:model.live.debounce.400ms="items.{{ $i }}.unit_price" icon="currency-dollar" aria-label="Precio unitario" />
+                            <flux:input type="number" step="0.01" min="0" wire:model.live.debounce.400ms="items.{{ $i }}.unit_price" icon="currency-dollar" aria-label="Precio unitario"
+                                :readonly="! auth()->user()->can('precios.gestionar')" :title="auth()->user()->can('precios.gestionar') ? null : 'Lo define la lista de precios del cliente'" />
                             @error("items.$i.unit_price") <flux:text class="mt-1 text-xs !text-red-600">{{ $message }}</flux:text> @enderror
+                        </div>
+                        <div class="md:col-span-2">
+                            <flux:input type="number" step="0.5" min="0" :max="auth()->user()->can('precios.gestionar') ? 100 : \App\Services\PriceResolver::maxDiscount()" wire:model.live.debounce.400ms="items.{{ $i }}.discount_percent" icon-trailing="percent-badge" aria-label="Descuento %" />
+                            @error("items.$i.discount_percent") <flux:text class="mt-1 text-xs !text-red-600">{{ $message }}</flux:text> @enderror
                         </div>
                         <div class="flex items-center justify-end gap-2 md:col-span-2">
                             <span class="tabular-nums font-medium">{{ Money::format($t['lines'][$i]['subtotal'] ?? 0) }}</span>
@@ -74,6 +87,10 @@
 
             <div class="flex justify-end border-t border-zinc-200 px-5 py-4 dark:border-zinc-700">
                 <dl class="w-64 space-y-1 text-sm">
+                    @if ($t['discount'] > 0)
+                        <div class="flex justify-between"><dt class="text-zinc-500">Importe</dt><dd class="tabular-nums">{{ Money::format($t['gross']) }}</dd></div>
+                        <div class="flex justify-between text-emerald-600"><dt>Descuento</dt><dd class="tabular-nums">−{{ Money::format($t['discount']) }}</dd></div>
+                    @endif
                     <div class="flex justify-between"><dt class="text-zinc-500">Subtotal</dt><dd class="tabular-nums">{{ Money::format($t['subtotal']) }}</dd></div>
                     <div class="flex justify-between"><dt class="text-zinc-500">IVA</dt><dd class="tabular-nums">{{ Money::format($t['tax']) }}</dd></div>
                     <div class="flex justify-between border-t border-zinc-200 pt-1 text-base font-semibold dark:border-zinc-700"><dt>Total</dt><dd class="tabular-nums">{{ Money::format($t['total']) }}</dd></div>

@@ -2,8 +2,10 @@
 
 namespace App\Livewire\Concerns;
 
+use App\Models\BankAccount;
 use App\Models\PurchaseOrder;
 use App\Services\PayablesService;
+use App\Services\TreasuryService;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 
@@ -24,6 +26,13 @@ trait RegistersSupplierPayments
 
     public ?string $paySupplierInvoice = null;
 
+    public ?string $payAccount = null;
+
+    public function updatedPayForm(): void
+    {
+        $this->payAccount = (string) app(TreasuryService::class)->defaultAccountFor($this->payForm)?->id ?: null;
+    }
+
     public function openSupplierPayment(int $orderId): void
     {
         $this->authorize('pagos.gestionar');
@@ -36,6 +45,7 @@ trait RegistersSupplierPayments
         $this->payDate = now()->toDateString();
         $this->payReference = null;
         $this->paySupplierInvoice = $order->supplier_invoice;
+        $this->payAccount = (string) app(TreasuryService::class)->defaultAccountFor('03')?->id ?: null;
         $this->showSupplierPayment = true;
     }
 
@@ -49,6 +59,7 @@ trait RegistersSupplierPayments
             'payDate' => ['required', 'date', 'before_or_equal:today'],
             'payReference' => ['nullable', 'string', 'max:100'],
             'paySupplierInvoice' => ['nullable', 'string', 'max:40'],
+            'payAccount' => ['nullable', 'exists:bank_accounts,id'],
         ], attributes: ['payAmount' => 'monto', 'payDate' => 'fecha de pago', 'paySupplierInvoice' => 'factura del proveedor']);
 
         $order = PurchaseOrder::findOrFail($this->payOrderId);
@@ -61,6 +72,7 @@ trait RegistersSupplierPayments
             $this->payReference,
             auth()->user(),
             $this->paySupplierInvoice ?: null,
+            $this->payAccount ? BankAccount::find($this->payAccount) : null,
         ), 'Pago a proveedor registrado en '.$order->folio.'.');
 
         if ($ok) {

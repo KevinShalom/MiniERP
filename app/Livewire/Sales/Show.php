@@ -4,9 +4,11 @@ namespace App\Livewire\Sales;
 
 use App\Livewire\Concerns\HasFlashMessages;
 use App\Mail\SaleDocumentMail;
+use App\Models\BankAccount;
 use App\Models\Sale;
 use App\Services\AuditLog;
 use App\Services\SaleService;
+use App\Services\TreasuryService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
@@ -29,6 +31,8 @@ class Show extends Component
     public string $paid_at = '';
 
     public ?string $reference = null;
+
+    public ?string $bank_account_id = null;
 
     public function mount(Sale $sale): void
     {
@@ -85,7 +89,14 @@ class Show extends Component
         $this->payment_form = '03';
         $this->paid_at = now()->toDateString();
         $this->reference = null;
+        $this->bank_account_id = (string) app(TreasuryService::class)->defaultAccountFor('03')?->id ?: null;
         $this->showPayment = true;
+    }
+
+    /** Al cambiar la forma de pago se propone su cuenta: efectivo a caja general, lo demás al banco. */
+    public function updatedPaymentForm(): void
+    {
+        $this->bank_account_id = (string) app(TreasuryService::class)->defaultAccountFor($this->payment_form)?->id ?: null;
     }
 
     public function registerPayment(SaleService $service): void
@@ -96,6 +107,7 @@ class Show extends Component
             'payment_form' => ['required', Rule::in(array_diff(array_keys(config('sat.formas_pago')), ['99']))],
             'paid_at' => ['required', 'date', 'before_or_equal:today'],
             'reference' => ['nullable', 'string', 'max:100'],
+            'bank_account_id' => ['nullable', 'exists:bank_accounts,id'],
         ], attributes: ['amount' => 'monto', 'paid_at' => 'fecha de pago']);
 
         $ok = $this->attempt(fn () => $service->registerPayment(
@@ -105,6 +117,7 @@ class Show extends Component
             Carbon::parse($this->paid_at),
             $this->reference,
             auth()->user(),
+            $this->bank_account_id ? BankAccount::find($this->bank_account_id) : null,
         ), 'Pago registrado.');
 
         if ($ok) {

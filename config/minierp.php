@@ -19,5 +19,8 @@ return [
     'registration' => (bool) env('MINIERP_REGISTRATION', false),
 
     'iva' => 0.16,
+
+    // Descuento máximo por partida (en %) para quien no tiene el permiso precios.gestionar.
+    'max_discount' => (float) env('MINIERP_MAX_DESCUENTO', 10),
     'folio_prefix' => 'V-',
 ];

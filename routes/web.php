@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ImportTemplateController;
 use App\Http\Controllers\PosPrintController;
 use App\Http\Controllers\PurchaseDocumentController;
 use App\Http\Controllers\ReportExportController;
@@ -44,6 +45,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('cuentas-por-cobrar', Livewire\Receivables\Index::class)->name('receivables.index');
         Route::get('ventas/{sale}/devolucion', Livewire\Returns\Form::class)->middleware('permission:devoluciones.gestionar')->name('returns.create');
         Route::get('devoluciones', Livewire\Returns\Index::class)->name('returns.index');
+        Route::get('listas-de-precios', Livewire\PriceLists\Index::class)->middleware('permission:precios.gestionar')->name('price-lists.index');
         Route::get('devoluciones/{note}/pdf', [SaleDocumentController::class, 'creditNotePdf'])->name('returns.pdf');
         Route::get('devoluciones/{note}/xml', [SaleDocumentController::class, 'creditNoteXml'])->name('returns.xml');
     });
@@ -71,10 +73,19 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('cortes/{session}/imprimir', [PosPrintController::class, 'close'])->name('cash.print');
     });
 
+    // Caja y bancos
+    Route::get('bancos', Livewire\Banks\Index::class)->middleware('permission:bancos.ver')->name('banks.index');
+
     // Reportes
     Route::middleware('permission:reportes.ver')->group(function () {
         Route::get('reportes', Livewire\Reports\Index::class)->name('reports.index');
         Route::get('reportes/exportar/{report}', ReportExportController::class)->name('reports.export');
+    });
+
+    // Importar desde Excel
+    Route::middleware('permission:productos.gestionar|ventas.gestionar|inventario.gestionar')->group(function () {
+        Route::get('importar', Livewire\Imports\Index::class)->name('imports.index');
+        Route::get('importar/plantilla/{type}', ImportTemplateController::class)->name('imports.template');
     });
 
     // Administración

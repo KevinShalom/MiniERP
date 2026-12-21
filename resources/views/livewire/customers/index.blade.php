@@ -31,7 +31,10 @@
                     </flux:table.cell>
                     <flux:table.cell class="font-mono text-xs">{{ $customer->rfc }}</flux:table.cell>
                     <flux:table.cell class="text-xs">{{ $customer->tax_regime }} · {{ $customer->cfdi_use }}</flux:table.cell>
-                    <flux:table.cell>{{ $customer->credit_days ? $customer->credit_days.' días' : 'Contado' }}</flux:table.cell>
+                    <flux:table.cell>
+                        {{ $customer->credit_days ? $customer->credit_days.' días' : 'Contado' }}
+                        @if ($customer->priceList)<div><flux:badge size="sm" color="emerald" icon="tag">{{ $customer->priceList->name }}</flux:badge></div>@endif
+                    </flux:table.cell>
                     <flux:table.cell align="end" class="tabular-nums {{ $customer->balance > 0 ? 'text-red-600' : '' }}">{{ Money::format($customer->balance ?? 0) }}</flux:table.cell>
                     <flux:table.cell align="end">
                         @can('ventas.gestionar')
@@ -71,6 +74,14 @@
                 <flux:input wire:model="email" type="email" label="Correo" />
                 <flux:input wire:model="phone" label="Teléfono" />
                 <flux:input wire:model="credit_days" type="number" min="0" max="180" label="Días de crédito" description="0 = contado (PUE)." />
+                @can('precios.gestionar')
+                    <flux:select wire:model="price_list_id" label="Lista de precios" placeholder="Precio base">
+                        <flux:select.option value="">Precio base</flux:select.option>
+                        @foreach ($priceLists as $pl)
+                            <flux:select.option :value="$pl->id">{{ $pl->name }}</flux:select.option>
+                        @endforeach
+                    </flux:select>
+                @endcan
             </div>
 
             <div class="flex justify-end gap-2">

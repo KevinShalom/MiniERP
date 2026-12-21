@@ -71,7 +71,9 @@ trait BuildsComprobante
     /**
      * Conceptos con su IVA trasladado y el resumen de impuestos del comprobante.
      *
-     * @param  iterable<array{clave:string, sku:string, cantidad:int, unidad:string, descripcion:string, valor_unitario:float|string, importe:float|string, iva:float|string, tasa:float|string}>  $lines
+     * El importe es bruto (cantidad × valor unitario); si hay descuento, la base del IVA es el importe menos el descuento.
+     *
+     * @param  iterable<array{clave:string, sku:string, cantidad:int, unidad:string, descripcion:string, valor_unitario:float|string, importe:float|string, descuento?:float|string, iva:float|string, tasa:float|string}>  $lines
      */
     protected function appendConceptos(DOMElement $comprobante, iterable $lines, float|string $totalTax): void
     {
@@ -80,6 +82,8 @@ trait BuildsComprobante
 
         foreach ($lines as $line) {
             $rate = number_format((float) $line['tasa'], 6, '.', '');
+            $descuento = (float) ($line['descuento'] ?? 0);
+            $base = round((float) $line['importe'] - $descuento, 2);
 
             $concepto = $this->el('Concepto', [
                 'ClaveProdServ' => $line['clave'],
@@ -90,13 +94,14 @@ trait BuildsComprobante
                 'Descripcion' => $line['descripcion'],
                 'ValorUnitario' => $this->amount($line['valor_unitario']),
                 'Importe' => $this->amount($line['importe']),
+            ] + ($descuento > 0 ? ['Descuento' => $this->amount($descuento)] : []) + [
                 'ObjetoImp' => '02',
             ]);
 
             $impuestos = $this->el('Impuestos');
             $trasladosConcepto = $this->el('Traslados');
             $trasladosConcepto->appendChild($this->el('Traslado', [
-                'Base' => $this->amount($line['importe']),
+                'Base' => $this->amount($base),
                 'Impuesto' => '002',
                 'TipoFactor' => 'Tasa',
                 'TasaOCuota' => $rate,
@@ -106,7 +111,7 @@ trait BuildsComprobante
             $concepto->appendChild($impuestos);
             $conceptos->appendChild($concepto);
 
-            $traslados[$rate]['base'] = ($traslados[$rate]['base'] ?? 0) + (float) $line['importe'];
+            $traslados[$rate]['base'] = ($traslados[$rate]['base'] ?? 0) + $base;
             $traslados[$rate]['importe'] = ($traslados[$rate]['importe'] ?? 0) + (float) $line['iva'];
         }
 

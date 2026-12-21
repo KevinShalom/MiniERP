@@ -22,7 +22,7 @@ class CashRegisterService
 {
     public const PAYMENT_FORMS = ['01' => 'Efectivo', '04' => 'Tarjeta de crédito', '28' => 'Tarjeta de débito', '03' => 'Transferencia'];
 
-    public function __construct(private SaleService $sales) {}
+    public function __construct(private SaleService $sales, private TreasuryService $treasury) {}
 
     public function currentFor(User $user): ?CashSession
     {
@@ -102,7 +102,7 @@ class CashRegisterService
             }
 
             $sale = $this->sales->confirm($sale, $user, $at);
-            $this->sales->registerPayment($sale, $total, $paymentForm, $at, $reference, $user);
+            $this->sales->registerPayment($sale, $total, $paymentForm, $at, $reference, $user, toTreasury: false);
 
             $sale->forceFill([
                 'cash_session_id' => $session->id,
@@ -136,10 +136,33 @@ class CashRegisterService
             }
 
             $movement = $session->movements()->create(['user_id' => $user?->id, 'type' => $type, 'amount' => round($amount, 2), 'reason' => $reason]);
+
+            // Lo que se retira del mostrador va a la caja general; el cambio extra sale de ella.
+            if ($vault = $this->treasury->defaultAccountFor('01')) {
+                $this->treasury->record($vault, $type === 'retiro' ? 'ingreso' : 'egreso', $amount, now(), $type === 'retiro' ? 'retiro_caja' : 'fondo_caja',
+                    ($type === 'retiro' ? 'Retiro de ' : 'Cambio para ').$session->folio.': '.$reason, user: $user, source: $session);
+            }
             AuditLog::record($session, $type === 'retiro' ? 'retiro' : 'entrada', CashMovement::TYPES[$type].' de $'.number_format($amount, 2)." en {$session->folio}: {$reason}", $user, logName: 'caja');
 
             return $movement;
         });
+    }
+
+    /**
+     * Al cerrar: el efectivo contado (menos el fondo que se queda en el mostrador) pasa a la caja
+     * general, y lo cobrado con tarjeta o transferencia se registra en el banco.
+     */
+    private function depositClose(CashSession $session, ?User $user, Carbon $at): void
+    {
+        $cash = round((float) $session->counted_cash - (float) $session->opening_amount, 2);
+        if ($cash > 0 && ($vault = $this->treasury->defaultAccountFor('01'))) {
+            $this->treasury->record($vault, 'ingreso', $cash, $at, 'corte_caja', "Corte {$session->folio} · {$session->user?->name}", user: $user, source: $session);
+        }
+
+        $electronic = (float) Sale::query()->where('cash_session_id', $session->id)->confirmed()->where('payment_form', '!=', '01')->sum('total');
+        if ($electronic > 0 && ($bank = $this->treasury->defaultAccountFor('04'))) {
+            $this->treasury->record($bank, 'ingreso', $electronic, $at, 'venta_mostrador', "Tarjeta y transferencia · {$session->folio}", user: $user, source: $session);
+        }
     }
 
     /**
@@ -211,6 +234,8 @@ class CashRegisterService
                 'denominations' => array_filter(array_map('intval', $denominations)),
                 'notes' => $notes,
             ])->save();
+
+            $this->depositClose($session, $user, $at ?? now());
 
             $diff = (float) $session->difference;
             AuditLog::record($session, 'cerrada', "Corte de {$session->folio}: esperado \$".number_format($expected, 2).', contado $'.number_format($counted, 2)
