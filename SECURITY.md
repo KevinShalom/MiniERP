@@ -31,7 +31,7 @@ Es un proyecto de portafolio: aplica las prácticas estándar de Laravel y OWASP
 | Demo pública | En las cuentas demo no se cambia el correo ni la contraseña, los roles base son de solo lectura y los datos se restauran cada noche. |
 | Trazabilidad | Bitácora de auditoría (spatie/activitylog): quién creó, cambió, vendió, cobró o recibió qué y cuándo. |
 | Dependencias | `composer audit` y `npm audit` sin vulnerabilidades conocidas al momento de publicar. |
-| Calidad del código | 186 pruebas automatizadas, Larastan nivel 5 y Laravel Pint en GitHub Actions. |
+| Calidad del código | 187 pruebas automatizadas, Larastan nivel 5 y Laravel Pint en GitHub Actions. |
 
 ## Lo que queda fuera de alcance
 

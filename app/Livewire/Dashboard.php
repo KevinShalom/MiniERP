@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Models\BankAccount;
+use App\Models\CreditNote;
 use App\Models\Product;
 use App\Models\ProductStock;
 use App\Models\PurchaseOrder;
@@ -113,10 +114,12 @@ class Dashboard extends Component
         ]);
     }
 
+    /** Ventas netas de devoluciones, igual que en el reporte de ventas por mes. */
     private function salesBetween(Carbon $from, Carbon $to): float
     {
-        return (float) Sale::confirmed()
-            ->whereBetween('issued_at', [$from->copy()->startOfDay(), $to->copy()->endOfDay()])
-            ->sum('total');
+        $range = [$from->copy()->startOfDay(), $to->copy()->endOfDay()];
+
+        return (float) Sale::confirmed()->whereBetween('issued_at', $range)->sum('total')
+            - (float) CreditNote::query()->whereBetween('issued_at', $range)->sum('total');
     }
 }

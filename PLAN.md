@@ -11,7 +11,7 @@
 | 5. Dashboard | KPIs, gráfica de 6 meses, top productos, stock bajo | ✅ |
 | 6. CFDI | XML 4.0 (sin timbrar) y PDF | ✅ |
 | 7. API | Sanctum + Resources + comando para generar tokens | ✅ |
-| 8. Calidad | 186 pruebas, Larastan nivel 5, Pint, GitHub Actions, Docker probado con MySQL | ✅ |
+| 8. Calidad | 187 pruebas, Larastan nivel 5, Pint, GitHub Actions, Docker probado con MySQL | ✅ |
 | 9b. Compras | Proveedores, OC con recepción parcial, OC sugerida por stock bajo | ✅ |
 | 9c. Reportes | Ventas, margen, inventario valorizado, compras; Excel; cotización PDF y correo | ✅ |
 | 9d. REP y bitácora | Complemento de pago 2.0, bitácora con spatie/activitylog, buscador de productos | ✅ |

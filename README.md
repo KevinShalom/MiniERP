@@ -10,7 +10,7 @@
 ![Livewire](https://img.shields.io/badge/Livewire-4-FB70A9?logo=livewire&logoColor=white)
 ![PHP](https://img.shields.io/badge/PHP-8.2%2B-777BB4?logo=php&logoColor=white)
 ![Tailwind](https://img.shields.io/badge/Tailwind-4-06B6D4?logo=tailwindcss&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-186%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-187%20passing-brightgreen)
 ![Larastan](https://img.shields.io/badge/Larastan-nivel%205-blueviolet)
 
 [Funcionalidades](#-funcionalidades) · [Capturas](#-recorrido-por-la-app) · [Arquitectura](#-arquitectura) · [Instalación](#-instalación-local) · [API](#-api-rest) · [Pruebas](#-pruebas)
@@ -458,7 +458,7 @@ curl -X POST http://127.0.0.1:8000/api/sales \
 php artisan test
 ```
 
-**186 pruebas** cubren:
+**187 pruebas** cubren:
 
 - Kardex, costo promedio ponderado y ajustes por conteo
 - Flujo de ventas: totales con IVA, confirmación, **rollback por stock insuficiente**, cancelación y pagos que exceden el saldo

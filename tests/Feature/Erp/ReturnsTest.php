@@ -4,6 +4,7 @@ namespace Tests\Feature\Erp;
 
 use App\Enums\MovementType;
 use App\Exceptions\BusinessRuleException;
+use App\Livewire\Dashboard;
 use App\Livewire\Returns\Form as ReturnForm;
 use App\Models\Customer;
 use App\Models\Product;
@@ -214,5 +215,15 @@ class ReturnsTest extends TestCase
         $this->actingAs($user);
 
         $this->get(route('returns.create', $sale))->assertForbidden();
+    }
+
+    public function test_dashboard_sales_of_the_month_are_net_of_returns(): void
+    {
+        $this->actingAs(tap(User::factory()->create())->assignRole('admin'));
+        $sale = $this->sale();
+        app(ReturnService::class)->create($sale, $this->line($sale, 2), 'devolucion');
+
+        // $580 vendidos − $232 devueltos, igual que el reporte de ventas por mes.
+        Livewire::test(Dashboard::class)->assertSee('$348.00');
     }
 }

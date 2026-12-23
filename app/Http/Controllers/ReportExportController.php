@@ -25,7 +25,7 @@ class ReportExportController extends Controller
         // Columnas: encabezado => formato (null = texto). Las filas llegan en el mismo orden.
         [$title, $columns, $rows] = match ($report) {
             'ventas' => ['Ventas por mes',
-                ['Mes' => null, 'Ventas' => 'int', 'Subtotal' => 'money', 'IVA' => 'money', 'Total' => 'money', 'Devoluciones' => 'money', 'Costo' => 'money', 'Margen' => 'money', 'Margen %' => 'percent', 'Ticket promedio' => 'money'],
+                ['Mes' => null, 'Ventas' => 'int', 'Venta neta' => 'money', 'IVA' => 'money', 'Total' => 'money', 'Devoluciones' => 'money', 'Costo' => 'money', 'Margen' => 'money', 'Margen %' => 'percent', 'Ticket promedio' => 'money'],
                 $q->salesByMonth()->map(fn ($r) => [$r['label'], $r['count'], $r['subtotal'], $r['tax'], $r['total'], $r['returns'], $r['cost'], $r['margin'], $r['margin_pct'], $r['avg_ticket']])->all()],
             'clientes' => ['Ventas por cliente',
                 ['Cliente' => null, 'RFC' => null, 'Ventas' => 'int', 'Total' => 'money', 'Pagado' => 'money', 'Saldo' => 'money'],
