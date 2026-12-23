@@ -15,7 +15,7 @@
 
 [Funcionalidades](#-funcionalidades) · [Capturas](#-recorrido-por-la-app) · [Arquitectura](#-arquitectura) · [Instalación](#-instalación-local) · [API](#-api-rest) · [Pruebas](#-pruebas)
 
-<img src="docs/screenshots/demo-venta.gif" alt="Demo: crear una venta, confirmarla y registrar un pago" width="900">
+<img src="docs/screenshots/demo-venta.gif" alt="Demo: crear una venta con precio de lista, confirmarla y registrar un pago" width="900">
 
 <sub>Vendedor crea una venta a crédito, la confirma (se descuenta el inventario y se asigna folio) y registra un pago parcial.</sub>
 
@@ -41,7 +41,7 @@
 | 📈 | **Reportes** | Ventas por mes, por cliente y **margen por producto** (con el costo real al momento de vender), inventario valorizado, compras por proveedor y flujo de efectivo. Todo se **exporta a Excel** con formato. |
 | 📥 | **Importar desde Excel** | Carga de **productos, clientes o existencias iniciales** con plantilla descargable. Antes de guardar muestra qué pasará con cada fila (nuevo, se actualiza, sin cambios) y **los errores por fila**: RFC inválido, claves del SAT inexistentes, SKU repetido o almacén sin acceso. Nada se guarda hasta confirmar, y todo entra en una transacción. |
 | 🕵️ | **Bitácora** | Quién creó, editó, confirmó, canceló, cobró o recibió cada cosa y cuándo, con el antes y después de cada cambio. |
-| 📊 | **Dashboard** | Ventas del mes vs. mismo periodo anterior, cartera vencida, valor del inventario, ventas de 6 meses y productos más vendidos. |
+| 📊 | **Dashboard** | Ventas del mes netas de devoluciones (las mismas cifras que el reporte) vs. el mismo periodo del mes anterior, cuentas por cobrar y por pagar con lo vencido, saldo de caja y bancos, valor del inventario por almacén, ventas de 6 meses y productos más vendidos. Cada rol ve solo sus tarjetas. |
 | 🔐 | **Roles y permisos** | **Por jerarquía**: el administrador crea roles con nombre y color, los ordena por jerarquía y a cada persona le da uno o varios (sus permisos se suman). Nadie puede dar, quitar ni editar roles a su nivel o arriba, ni otorgar permisos que no tiene. Todos tienen el rol base `@todos`. Cada módulo separa *ver* de *gestionar*, hay un permiso aparte para **costos y márgenes** y los usuarios pueden quedar **limitados a sus almacenes**. Menú, botones, rutas, acciones de Livewire y API respetan los permisos. |
 | 🔌 | **API REST** | Tokens con Sanctum para consultar productos, clientes y ventas, y para crear y confirmar ventas. |
 

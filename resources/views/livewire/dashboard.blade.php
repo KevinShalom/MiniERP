@@ -13,7 +13,7 @@
     @endif
 
     @php
-        $cols = match (count($cards)) { 1 => 'sm:max-w-sm', 2 => 'sm:grid-cols-2', 3 => 'sm:grid-cols-2 xl:grid-cols-3', 4 => 'sm:grid-cols-2 xl:grid-cols-4', default => 'sm:grid-cols-2 xl:grid-cols-5' };
+        $cols = match (count($cards)) { 1 => 'sm:max-w-sm', 2 => 'sm:grid-cols-2', 3 => 'sm:grid-cols-2 xl:grid-cols-3', 4 => 'sm:grid-cols-2 xl:grid-cols-4', 5 => 'sm:grid-cols-2 xl:grid-cols-5', 6 => 'sm:grid-cols-2 xl:grid-cols-3', default => 'sm:grid-cols-2 xl:grid-cols-4' };
     @endphp
     <div class="grid gap-4 {{ $cols }}">
         @foreach ($cards as $card)
